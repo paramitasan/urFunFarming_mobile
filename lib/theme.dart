@@ -252,6 +252,8 @@ ThemeData appTheme() {
 
   return ThemeData(
     useMaterial3: true,
+    // Bundled in assets/fonts/ (pubspec.yaml `fonts:`), weights 400-800.
+    fontFamily: 'Poppins',
     colorScheme: colorScheme,
     scaffoldBackgroundColor: AppColors.background,
     appBarTheme: const AppBarTheme(
