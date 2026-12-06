@@ -46,7 +46,12 @@ void main() {
     expect(find.byType(AppShell), findsOneWidget);
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.text('Good morning,'), findsOneWidget);
-    expect(find.bySemanticsLabel('UrFunFarming'), findsOneWidget);
+    // Checks the logo's label on the Image itself: find.bySemanticsLabel
+    // does not find it on Flutter 3.24.5.
+    expect(
+        find.byWidgetPredicate(
+            (w) => w is Image && w.semanticLabel == 'UrFunFarming'),
+        findsOneWidget);
   });
 
   testWidgets('each main tab opens its page', (tester) async {
