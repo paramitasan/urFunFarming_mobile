@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/auth/screens/profile_page.dart';
+import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
 /// The round avatar in the app bar. Tapping it dims the screen and opens the
@@ -159,13 +160,7 @@ class _MenuCard extends StatelessWidget {
         color: colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: colors.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: colors.onSurface.withAlpha(56), // 22% opacity
-            offset: const Offset(0, 12),
-            blurRadius: 32,
-          ),
-        ],
+        boxShadow: AppShadows.menu,
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -191,12 +186,8 @@ class _MenuCard extends StatelessWidget {
                           userName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 20 / 14,
-                            fontWeight: FontWeight.w600,
-                            color: colors.onSurface,
-                          ),
+                          style:
+                              AppText.label.copyWith(color: colors.onSurface),
                         ),
                         Text(
                           roles,
@@ -251,7 +242,7 @@ class _MenuItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.md),
       onTap: onTap,
       child: SizedBox(
         height: 46,
@@ -263,12 +254,7 @@ class _MenuItem extends StatelessWidget {
               const SizedBox(width: 14),
               Text(
                 label,
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 22 / 15,
-                  fontWeight: FontWeight.w500,
-                  color: color,
-                ),
+                style: AppText.menuItem.copyWith(color: color),
               ),
             ],
           ),
@@ -292,11 +278,7 @@ class _Avatar extends StatelessWidget {
       backgroundColor: colors.primary,
       child: Text(
         initials,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: colors.onSurface,
-        ),
+        style: AppText.label.copyWith(color: colors.onPrimary),
       ),
     );
   }

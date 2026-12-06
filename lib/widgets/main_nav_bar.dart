@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
+import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
 /// The floating main bar: Home, Market, Forum, Explore.
@@ -25,19 +26,14 @@ class MainNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
-      height: 64,
-      padding: const EdgeInsets.all(6),
+      height: AppNavbar.height,
+      // The 1 px border also takes space, so pills end up pillHeight high.
+      padding: const EdgeInsets.all(AppNavbar.inset - 1),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
         border: Border.all(color: colors.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: colors.onSurface.withAlpha(41), // 16% opacity
-            offset: const Offset(0, 8),
-            blurRadius: 12,
-          ),
-        ],
+        boxShadow: AppShadows.navbar,
       ),
       // The bar has a fixed height, so labels stop growing at 160% font size
       // (Flutter's own NavigationBar caps its labels the same way).
@@ -85,7 +81,7 @@ class _NavTab extends StatelessWidget {
       button: true,
       child: Material(
         color: selected ? colors.secondaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -97,12 +93,10 @@ class _NavTab extends StatelessWidget {
               Text(
                 label,
                 maxLines: 1,
-                style: TextStyle(
-                  fontSize: 11,
-                  height: 15 / 11,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: foreground,
-                ),
+                style: (selected
+                        ? AppText.navLabelActive
+                        : AppText.navLabelInactive)
+                    .copyWith(color: foreground),
               ),
             ],
           ),

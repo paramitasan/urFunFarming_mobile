@@ -41,9 +41,6 @@ class AppColors {
   static const star = Color(0xFFFFFFFF);
   static const windowLit = Color(0xFFF4B84C);
   static const windowDim = Color(0xFFDEE3EE);
-
-  /// Top of the home greeting card gradient (fades into secondaryContainer).
-  static const greetingTop = skyDawn;
 }
 
 /// Corner radii (radius/*).
@@ -230,8 +227,8 @@ class AppCardStyle extends ThemeExtension<AppCardStyle> {
 /// - error: danger actions such as "Log out"
 /// Colours with no slot (tiles, sky, pressed pill) are in [AppColors].
 ThemeData appTheme() {
-  final colorScheme = ColorScheme.fromSeed(seedColor: AppColors.primary)
-      .copyWith(
+  final colorScheme =
+      ColorScheme.fromSeed(seedColor: AppColors.primary).copyWith(
     primary: AppColors.primary,
     onPrimary: AppColors.onPrimary,
     secondary: AppColors.forest,

@@ -100,8 +100,9 @@ class HomePage extends StatelessWidget {
   }
 }
 
-/// A heading and a 3-column grid of tiles. The grid does not scroll by
-/// itself; the page's ListView scrolls everything.
+/// A heading and rows of three tiles. Each row is at least the design's
+/// 136 px high and grows to its tallest tile, so long titles and large font
+/// sizes never overflow; tiles in a row always share one height.
 class _TileSection extends StatelessWidget {
   const _TileSection({
     required this.title,
@@ -113,6 +114,10 @@ class _TileSection extends StatelessWidget {
   final List<HomeTileItem> items;
   final ValueChanged<AppDestination> onOpen;
 
+  static const _perRow = 3;
+  static const _gap = 10.0;
+  static const _minTileHeight = 136.0;
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -122,41 +127,35 @@ class _TileSection extends StatelessWidget {
         children: [
           Text(
             title,
-            style: TextStyle(
-              fontSize: 17,
-              height: 22 / 17,
-              fontWeight: FontWeight.w700,
+            style: AppText.h3.copyWith(
               color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
-          const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              // Tiles keep the design's 136 px height at any screen width, and
-              // grow with the phone's font size: 72 px is padding, icon chip
-              // and gap; 64 px is two title lines and two description lines.
-              final tileWidth = (constraints.maxWidth - 2 * 10) / 3;
-              final textHeight = MediaQuery.textScalerOf(context).scale(64);
-              // Scaled text lines round up a little, hence the 4 px allowance.
-              final tileHeight = textHeight > 64 ? 72 + textHeight + 4 : 136.0;
-              return GridView.count(
-                crossAxisCount: 3,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: tileWidth / tileHeight,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: EdgeInsets.zero,
-                children: [
-                  for (final item in items)
-                    HomeTile(
-                      item: item,
-                      onTap: () => onOpen(item.destination),
-                    ),
-                ],
-              );
-            },
-          ),
+          const SizedBox(height: _gap),
+          for (var start = 0; start < items.length; start += _perRow) ...[
+            if (start > 0) const SizedBox(height: _gap),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: _minTileHeight),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = start; i < start + _perRow; i++) ...[
+                      if (i > start) const SizedBox(width: _gap),
+                      Expanded(
+                        child: i < items.length
+                            ? HomeTile(
+                                item: items[i],
+                                onTap: () => onOpen(items[i].destination),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -174,21 +173,17 @@ class _GreetingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final headline = TextStyle(
-      fontSize: 22,
-      height: 27 / 22,
-      fontWeight: FontWeight.w800,
-      color: colors.onSurface,
-    );
+    final headline = AppText.h2.copyWith(color: colors.onSurface);
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadii.lg),
         border: Border.all(color: colors.outlineVariant),
+        // Morning sky (Figma Home / Greeting card): dawn into the background.
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [AppColors.greetingTop, colors.secondaryContainer],
+          colors: [AppColors.skyDawn, colors.surface],
         ),
       ),
       child: Column(
@@ -199,11 +194,7 @@ class _GreetingCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             meta,
-            style: TextStyle(
-              fontSize: 12,
-              height: 16 / 12,
-              color: colors.onSurfaceVariant,
-            ),
+            style: AppText.caption.copyWith(color: colors.onSurfaceVariant),
           ),
         ],
       ),

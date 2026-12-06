@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
+import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
 /// The floating grower tools bar above the main bar: My gardens, Plant
@@ -33,15 +34,9 @@ class GrowerToolsBar extends StatelessWidget {
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(23),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
         border: Border.all(color: colors.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: colors.onSurface.withAlpha(26), // 10% opacity
-            offset: const Offset(0, 8),
-            blurRadius: 12,
-          ),
-        ],
+        boxShadow: AppShadows.navbar,
       ),
       child: Row(
         children: [
@@ -84,7 +79,7 @@ class _ToolPill extends StatelessWidget {
       button: true,
       child: Material(
         color: selected ? colors.secondary : Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -98,12 +93,7 @@ class _ToolPill extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 16 / 12,
-                    fontWeight: FontWeight.w600,
-                    color: foreground,
-                  ),
+                  style: AppText.navLabelActive.copyWith(color: foreground),
                 ),
               ),
             ],

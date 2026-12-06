@@ -1,6 +1,7 @@
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:urfunfarming_mobile/theme.dart';
 
 /// Placeholder content for a page whose feature is not built yet.
 class EmptyState extends StatelessWidget {
@@ -25,16 +26,13 @@ class EmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: theme.colorScheme.onSurface,
-                fontWeight: FontWeight.w600,
-              ),
+              style: AppText.h2.copyWith(color: theme.colorScheme.onSurface),
             ),
             const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
+              style: AppText.small.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
