@@ -16,6 +16,7 @@ import 'package:urfunfarming_mobile/marketplace/market_screen.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
 import 'package:urfunfarming_mobile/screens/home.dart';
 import 'package:urfunfarming_mobile/theme.dart';
+import 'package:urfunfarming_mobile/widgets/floating_nav_bar.dart';
 import 'package:urfunfarming_mobile/widgets/grower_tools_bar.dart';
 import 'package:urfunfarming_mobile/widgets/main_nav_bar.dart';
 import 'package:urfunfarming_mobile/widgets/profile_menu.dart';
@@ -46,8 +47,7 @@ void main() {
     expect(find.byType(AppShell), findsOneWidget);
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.text('Good morning,'), findsOneWidget);
-    // Checks the logo's label on the Image itself: find.bySemanticsLabel
-    // does not find it on Flutter 3.24.5.
+    // find.bySemanticsLabel misses it on Flutter 3.24.5.
     expect(
         find.byWidgetPredicate(
             (w) => w is Image && w.semanticLabel == 'UrFunFarming'),
@@ -116,6 +116,101 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('bottom bars', () {
+    Finder item(Type bar, String label) => find.descendant(
+        of: find.byType(bar), matching: find.widgetWithText(NavBarItem, label));
+
+    Color pillFill(WidgetTester tester, Type bar, String label) => tester
+        .widget<Material>(find
+            .descendant(of: item(bar, label), matching: find.byType(Material))
+            .first)
+        .color!;
+
+    Color labelColor(WidgetTester tester, Type bar, String label) => tester
+        .widget<Text>(
+            find.descendant(of: item(bar, label), matching: find.text(label)))
+        .style!
+        .color!;
+
+    testWidgets('both bars have the same size and items', (tester) async {
+      await tester.pumpWidget(shell());
+
+      for (final bar in [MainNavBar, GrowerToolsBar]) {
+        expect(tester.getSize(find.byType(bar)).height, 64, reason: '$bar');
+        expect(
+            find.descendant(
+                of: find.byType(bar), matching: find.byType(FloatingNavBar)),
+            findsOneWidget);
+      }
+      expect(find.byType(NavBarItem), findsNWidgets(7));
+      for (final pill
+          in tester.widgetList<NavBarItem>(find.byType(NavBarItem))) {
+        expect(tester.getSize(find.byWidget(pill)).height, 50);
+      }
+    });
+
+    testWidgets('the active grower tool gets the pale pill', (tester) async {
+      await tester.pumpWidget(shell());
+      await tester.tap(growerTool('My gardens'));
+      await tester.pumpAndSettle();
+
+      expect(
+          pillFill(tester, GrowerToolsBar, 'My gardens'), AppColors.navActive);
+      expect(
+          labelColor(tester, GrowerToolsBar, 'My gardens'), AppColors.forest);
+      expect(
+          pillFill(tester, GrowerToolsBar, 'Plant care'), Colors.transparent);
+      expect(labelColor(tester, GrowerToolsBar, 'Plant care'), AppColors.muted);
+    });
+
+    testWidgets('a pressed item gets the pale pressed fill', (tester) async {
+      await tester.pumpWidget(shell());
+      final gesture = await tester
+          .startGesture(tester.getCenter(item(GrowerToolsBar, 'Plant care')));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(
+          pillFill(tester, GrowerToolsBar, 'Plant care'), AppColors.navPressed);
+      expect(
+          labelColor(tester, GrowerToolsBar, 'Plant care'), AppColors.forest);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(CarePage), findsOneWidget);
+    });
+
+    testWidgets('items are as wide as their label when they fit',
+        (tester) async {
+      tester.view.physicalSize = const Size(600, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(shell());
+
+      for (final label in ['Home', 'Market', 'Forum', 'Explore']) {
+        final text = find.descendant(
+            of: item(MainNavBar, label), matching: find.text(label));
+        expect(tester.getSize(item(MainNavBar, label)).width,
+            tester.getSize(text).width + 2 * 18,
+            reason: label);
+      }
+    });
+
+    testWidgets('long labels get more room when the labels do not fit',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(shell());
+
+      // The test font is too wide for full padding.
+      double width(String label) =>
+          tester.getSize(item(MainNavBar, label)).width;
+      expect(width('Explore'), greaterThan(width('Home')));
+      expect(width('Market'), greaterThan(width('Forum')));
+      expect(tester.takeException(), isNull);
+    });
+  });
 
   group('avatar menu', () {
     Future<void> openMenu(WidgetTester tester) async {
