@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
+// Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:urfunfarming_mobile/config.dart';
 import 'market_api.dart';

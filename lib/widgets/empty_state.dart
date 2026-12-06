@@ -1,4 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+// Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 
 /// Placeholder content for a page whose feature is not built yet.
 class EmptyState extends StatelessWidget {
