@@ -30,8 +30,7 @@ class HomeTileItem {
 
 /// A white module card: coloured icon chip, title and a short description.
 ///
-/// Figma: Parts / Home / Tile. Content sits at the top; the row of tiles
-/// decides the height (see the tile sections on Home).
+/// Figma: Parts / Home / Tile.
 class HomeTile extends StatelessWidget {
   const HomeTile({super.key, required this.item, required this.onTap});
 

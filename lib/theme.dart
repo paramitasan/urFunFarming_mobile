@@ -2,27 +2,24 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-/// Colours from the Figma file (Farmerzz, page mobile_mainpage, "Tokens"
-/// section, collection "urFunFarming Tokens"). They mirror the :root
-/// variables of the web site's static/css/style.css.
+/// Figma "urFunFarming Tokens" (same values as the web :root colours).
 class AppColors {
   const AppColors._();
 
-  static const primary = Color(0xFF21C37E); // brand/primary, --color-accent
+  static const primary = Color(0xFF21C37E); // brand/primary
   static const forest = Color(0xFF125133); // brand/secondary, text/primary
-  static const amber = Color(0xFFEA9E26); // brand/accent, --color-amber
+  static const amber = Color(0xFFEA9E26); // brand/accent
   static const background = Color(0xFFE6F0DC); // surface/background
-  static const surface = Color(0xFFFBFDFB); // surface/card, navbar/background
-  static const muted = Color(0xFF386C5F); // text/secondary, --color-deep
-  static const onPrimary = Color(0xFF0B2E1D); // text/on-primary, --color-ink
-  static const border = Color(0xFFD9EDDF); // border/subtle, --color-band
+  static const surface = Color(0xFFFBFDFB); // surface/card
+  static const muted = Color(0xFF386C5F); // text/secondary
+  static const onPrimary = Color(0xFF0B2E1D); // text/on-primary
+  static const border = Color(0xFFD9EDDF); // border/subtle
   static const danger = Color(0xFFB5452F); // status/error
 
-  /// Navbar item backgrounds: the active pill and the pressed/hover fill.
   static const navActive = Color(0xFFD9EDDF); // navbar/item-active-bg
   static const navPressed = Color(0xFFEEF5E8); // navbar/item-hover-bg
 
-  // Background of each module's rounded-square icon (tile/*).
+  // tile/*
   static const gardens = Color(0xFFD9EDDF);
   static const journal = Color(0xFFFBEFD9);
   static const care = Color(0xFFDCEDF5);
@@ -30,7 +27,7 @@ class AppColors {
   static const forum = Color(0xFFE8E2F6);
   static const explore = Color(0xFFFBF0BF);
 
-  // Sky by time of day (sky/*), for the greeting card and the hero.
+  // sky/*
   static const skyDawn = Color(0xFFFBEFD9);
   static const skyDusk = Color(0xFFF3CFA6);
   static const sunEvening = Color(0xFFE8822A);
@@ -43,19 +40,15 @@ class AppColors {
   static const windowDim = Color(0xFFDEE3EE);
 }
 
-/// Corner radii (radius/*).
 class AppRadii {
   const AppRadii._();
 
   static const sm = 10.0;
   static const md = 14.0;
   static const lg = 20.0;
-
-  /// Fully rounded ends; Flutter clamps it to half the height.
   static const pill = 999.0;
 }
 
-/// Sizes shared by the two floating bottom bars (navbar/*).
 class AppNavbar {
   const AppNavbar._();
 
@@ -63,14 +56,10 @@ class AppNavbar {
   static const pillHeight = 50.0;
   static const pillPaddingX = 18.0;
   static const pillPaddingY = 6.0;
-
-  /// Space between the bar's edge and its pills: (64 - 50) / 2.
   static const inset = (height - pillHeight) / 2;
 }
 
-/// Text styles from Figma (Poppins). They carry no colour: set it with
-/// `copyWith(color: ...)` from the colour scheme. The font family comes from
-/// the theme.
+/// Figma text styles. Add the colour with copyWith.
 class AppText {
   const AppText._();
 
@@ -117,30 +106,24 @@ class AppText {
     fontWeight: FontWeight.w600,
   );
 
-  // Styles the Figma components use besides the eight above.
-
-  /// Label/Default: names, initials.
   static const label = TextStyle(
     fontSize: 14,
     height: 1.5,
     fontWeight: FontWeight.w600,
   );
 
-  /// Label/Button small: tile titles.
   static const labelSmall = TextStyle(
     fontSize: 13,
     height: 1.5,
     fontWeight: FontWeight.w600,
   );
 
-  /// Small/Default: tile descriptions, the date line, captions.
   static const caption = TextStyle(
     fontSize: 12.5,
     height: 1.5,
     fontWeight: FontWeight.w400,
   );
 
-  /// Profile menu items.
   static const menuItem = TextStyle(
     fontSize: 15,
     height: 22 / 15,
@@ -148,11 +131,9 @@ class AppText {
   );
 }
 
-/// Drop shadows (Figma effect styles), tinted with the forest green.
 class AppShadows {
   const AppShadows._();
 
-  /// Shadow/Navbar: the floating bars.
   static const navbar = [
     BoxShadow(
       color: Color(0x14125133), // 8%
@@ -161,7 +142,6 @@ class AppShadows {
     ),
   ];
 
-  /// Shadow/Raised: raised cards.
   static const raised = [
     BoxShadow(
       color: Color(0x24125133), // 14%
@@ -170,7 +150,6 @@ class AppShadows {
     ),
   ];
 
-  /// The profile menu card.
   static const menu = [
     BoxShadow(
       color: Color(0x38125133), // 22%
@@ -225,7 +204,6 @@ class AppCardStyle extends ThemeExtension<AppCardStyle> {
 /// - secondaryContainer: pale active pill in the bars
 /// - tertiary: amber accents
 /// - error: danger actions such as "Log out"
-/// Colours with no slot (tiles, sky, pressed pill) are in [AppColors].
 ThemeData appTheme() {
   final colorScheme =
       ColorScheme.fromSeed(seedColor: AppColors.primary).copyWith(
@@ -249,7 +227,6 @@ ThemeData appTheme() {
 
   return ThemeData(
     useMaterial3: true,
-    // Bundled in assets/fonts/ (pubspec.yaml `fonts:`), weights 400-800.
     fontFamily: 'Poppins',
     colorScheme: colorScheme,
     scaffoldBackgroundColor: AppColors.background,

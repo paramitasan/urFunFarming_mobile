@@ -100,9 +100,7 @@ class HomePage extends StatelessWidget {
   }
 }
 
-/// A heading and rows of three tiles. Each row is at least the design's
-/// 136 px high and grows to its tallest tile, so long titles and large font
-/// sizes never overflow; tiles in a row always share one height.
+/// Rows of three tiles, at least 136 px high, growing with the text.
 class _TileSection extends StatelessWidget {
   const _TileSection({
     required this.title,
@@ -179,7 +177,6 @@ class _GreetingCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.lg),
         border: Border.all(color: colors.outlineVariant),
-        // Morning sky (Figma Home / Greeting card): dawn into the background.
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
