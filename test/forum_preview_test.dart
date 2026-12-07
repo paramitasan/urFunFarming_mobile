@@ -86,16 +86,23 @@ void main() {
     expect(forum.headers, isNot(contains('Authorization')));
   });
 
-  for (final (name, body, status) in [
-    ('a server error', <String, Object>{'detail': 'oops'}, 500),
-    ('no questions', {...forumPage, 'count': 0, 'results': <Object>[]}, 200),
-    ('an unexpected answer', <Object>['not', 'a', 'page'], 200),
+  const failed = 'Couldn’t load the questions. Try again later.';
+  for (final (name, body, status, message) in [
+    ('a server error', <String, Object>{'detail': 'oops'}, 500, failed),
+    (
+      'no questions',
+      {...forumPage, 'count': 0, 'results': <Object>[]},
+      200,
+      'No questions yet. Be the first to ask.'
+    ),
+    ('an unexpected answer', <Object>['not', 'a', 'page'], 200, failed),
   ]) {
-    testWidgets('the section hides on $name', (tester) async {
+    testWidgets('on $name the title stays with a message', (tester) async {
       await pumpHome(tester, api(body, status: status));
-      expect(find.byType(ForumPreview), findsOneWidget);
-      expect(find.text('From the forum'), findsNothing);
-      expect(tester.getSize(find.byType(ForumPreview)).height, 0);
+      expect(find.text('From the forum'), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'See all'), findsWidgets);
+      expect(tester.takeException(), isNull);
     });
   }
 

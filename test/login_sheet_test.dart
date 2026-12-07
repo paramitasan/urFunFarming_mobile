@@ -8,17 +8,17 @@ import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/auth/login_sheet.dart';
 import 'package:urfunfarming_mobile/auth/screens/login_page.dart';
 import 'package:urfunfarming_mobile/auth/screens/register_page.dart';
-import 'package:urfunfarming_mobile/gardens/screens/gardens_page.dart';
+import 'package:urfunfarming_mobile/forum/screens/forum_page.dart';
 import 'package:urfunfarming_mobile/main.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
 import 'package:urfunfarming_mobile/widgets/app_field.dart';
-import 'package:urfunfarming_mobile/widgets/grower_tools_bar.dart';
+import 'package:urfunfarming_mobile/widgets/main_nav_bar.dart';
 import 'package:urfunfarming_mobile/widgets/profile_menu.dart';
 
-const title = 'Log in to add a garden';
-const message = 'Gardens, journal entries and care tasks are saved to your '
-    'account. Log in or create one to start.';
+const title = 'Log in to ask a question';
+const message = 'Questions and answers are saved to your account. '
+    'Log in or create one to start.';
 
 http.Response reply(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status,
@@ -44,8 +44,8 @@ MarketApi fakeApi({MarketSession? session}) =>
       }
     }), session: session);
 
-/// The app on My gardens, where the sheet is first needed.
-Future<void> pumpGardens(WidgetTester tester, MarketApi api,
+/// The app on the Forum tab, a page visitors can open.
+Future<void> pumpForum(WidgetTester tester, MarketApi api,
     {Size size = const Size(390, 844), double textScale = 1}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -55,14 +55,14 @@ Future<void> pumpGardens(WidgetTester tester, MarketApi api,
   await tester.pumpWidget(MyApp(marketApi: api));
   await tester.pumpAndSettle();
   await tester.tap(find.descendant(
-      of: find.byType(GrowerToolsBar), matching: find.text('My gardens')));
+      of: find.byType(MainNavBar), matching: find.text('Forum')));
   await tester.pumpAndSettle();
 }
 
 /// Asks for a log in the way a page's button would; [answers] gets the
 /// result once it is known.
 Future<void> ask(WidgetTester tester, List<bool> answers) async {
-  final context = tester.element(find.byType(GardensPage));
+  final context = tester.element(find.byType(ForumPage));
   requireLogin(context, title: title, message: message).then(answers.add);
   await tester.pumpAndSettle();
 }
@@ -73,7 +73,7 @@ Finder field(String label) => find.descendant(
 void main() {
   testWidgets('a visitor gets the sheet with its title, message and actions',
       (tester) async {
-    await pumpGardens(tester, fakeApi());
+    await pumpForum(tester, fakeApi());
     final answers = <bool>[];
     await ask(tester, answers);
 
@@ -96,19 +96,19 @@ void main() {
 
   testWidgets('Keep browsing closes the sheet and answers false',
       (tester) async {
-    await pumpGardens(tester, fakeApi());
+    await pumpForum(tester, fakeApi());
     final answers = <bool>[];
     await ask(tester, answers);
     await tester.tap(find.text('Keep browsing'));
     await tester.pumpAndSettle();
 
     expect(find.byType(LoginSheet), findsNothing);
-    expect(find.byType(GardensPage), findsOneWidget);
+    expect(find.byType(ForumPage), findsOneWidget);
     expect(answers, [false]);
   });
 
   testWidgets('a tap outside the sheet answers false', (tester) async {
-    await pumpGardens(tester, fakeApi());
+    await pumpForum(tester, fakeApi());
     final answers = <bool>[];
     await ask(tester, answers);
     await tester.tapAt(const Offset(195, 60));
@@ -120,7 +120,7 @@ void main() {
 
   testWidgets('Log in opens the login page; logging in answers true',
       (tester) async {
-    await pumpGardens(tester, fakeApi());
+    await pumpForum(tester, fakeApi());
     final answers = <bool>[];
     await ask(tester, answers);
     await tester.tap(find.widgetWithText(AppButton, 'Log in'));
@@ -136,12 +136,12 @@ void main() {
     expect(answers, [true]);
     // Back on the page that asked, now with the avatar in the app bar.
     expect(find.byType(LoginPage), findsNothing);
-    expect(find.byType(GardensPage), findsOneWidget);
+    expect(find.byType(ForumPage), findsOneWidget);
     expect(find.byType(ProfileMenuButton), findsOneWidget);
   });
 
   testWidgets('going back from the login page answers false', (tester) async {
-    await pumpGardens(tester, fakeApi());
+    await pumpForum(tester, fakeApi());
     final answers = <bool>[];
     await ask(tester, answers);
     await tester.tap(find.widgetWithText(AppButton, 'Log in'));
@@ -150,12 +150,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(answers, [false]);
-    expect(find.byType(GardensPage), findsOneWidget);
+    expect(find.byType(ForumPage), findsOneWidget);
     expect(find.byType(ProfileMenuButton), findsNothing);
   });
 
   testWidgets('Create account opens the register page', (tester) async {
-    await pumpGardens(tester, fakeApi());
+    await pumpForum(tester, fakeApi());
     await ask(tester, []);
     await tester.tap(find.widgetWithText(AppButton, 'Create account'));
     await tester.pumpAndSettle();
@@ -165,7 +165,7 @@ void main() {
   });
 
   testWidgets('two quick taps on Log in open one login page', (tester) async {
-    await pumpGardens(tester, fakeApi());
+    await pumpForum(tester, fakeApi());
     await ask(tester, []);
     final button = find.widgetWithText(AppButton, 'Log in');
     await tester.tap(button);
@@ -176,12 +176,12 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginPage), findsNothing);
-    expect(find.byType(GardensPage), findsOneWidget);
+    expect(find.byType(ForumPage), findsOneWidget);
   });
 
   testWidgets('a logged-in user gets true and no sheet', (tester) async {
     final api = fakeApi(session: const MarketSession('t', 'Ayu Lestari', true));
-    await pumpGardens(tester, api);
+    await pumpForum(tester, api);
     final answers = <bool>[];
     await ask(tester, answers);
 
@@ -190,7 +190,7 @@ void main() {
   });
 
   testWidgets('no layout errors on a small phone at 200% text', (tester) async {
-    await pumpGardens(tester, fakeApi(),
+    await pumpForum(tester, fakeApi(),
         size: const Size(320, 568), textScale: 2);
     await ask(tester, []);
 

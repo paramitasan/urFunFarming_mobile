@@ -2,7 +2,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/part_of_day.dart';
-import 'package:urfunfarming_mobile/screens/app_shell.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
 import 'package:urfunfarming_mobile/widgets/role_card.dart';
@@ -188,7 +187,6 @@ typedef _Step = ({
   String icon,
   Color color,
   String tool,
-  AppDestination destination,
 });
 
 // Figma copy.
@@ -200,7 +198,6 @@ const List<_Step> _steps = [
     icon: 'assets/icons/tile_gardens.svg',
     color: AppColors.gardens,
     tool: 'My gardens',
-    destination: AppDestination.gardens,
   ),
   (
     title: 'Log how it grows',
@@ -209,7 +206,6 @@ const List<_Step> _steps = [
     icon: 'assets/icons/tile_journal.svg',
     color: AppColors.journal,
     tool: 'Plant journal',
-    destination: AppDestination.journal,
   ),
   (
     title: 'Follow the care plan',
@@ -217,7 +213,6 @@ const List<_Step> _steps = [
     icon: 'assets/icons/tile_care.svg',
     color: AppColors.care,
     tool: 'Plant care',
-    destination: AppDestination.care,
   ),
   (
     title: 'Share the harvest',
@@ -225,15 +220,37 @@ const List<_Step> _steps = [
     icon: 'assets/icons/tile_market.svg',
     color: AppColors.market,
     tool: 'Market',
-    destination: AppDestination.market,
   ),
 ];
 
-/// Figma: How it works. Each step opens the tool on its tag.
-class HowItWorks extends StatelessWidget {
-  const HowItWorks({super.key, required this.onOpen});
+/// The card a Home section shows when it has nothing to list.
+class SectionMessage extends StatelessWidget {
+  const SectionMessage(this.text, {super.key});
 
-  final ValueChanged<AppDestination> onOpen;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Text(
+        text,
+        style: AppText.small.copyWith(color: colors.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
+/// Figma: How it works. The steps only explain: the tools need a grower's
+/// account, and Market has its own button above.
+class HowItWorks extends StatelessWidget {
+  const HowItWorks({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -260,11 +277,7 @@ class HowItWorks extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (var i = 0; i < _steps.length; i++)
-                  _StepRow(
-                    step: _steps[i],
-                    last: i == _steps.length - 1,
-                    onTap: () => onOpen(_steps[i].destination),
-                  ),
+                  _StepRow(step: _steps[i], last: i == _steps.length - 1),
               ],
             ),
           ),
@@ -276,91 +289,85 @@ class HowItWorks extends StatelessWidget {
 
 /// Figma: Home / Step. A line joins the icons down the card.
 class _StepRow extends StatelessWidget {
-  const _StepRow({required this.step, required this.last, required this.onTap});
+  const _StepRow({required this.step, required this.last});
 
   final _Step step;
   final bool last;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadii.md),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Column(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: step.color,
-                      shape: BoxShape.circle,
-                    ),
-                    child:
-                        SvgIcon(step.icon, size: 22, color: colors.onSurface),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 9),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Column(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: step.color,
+                    shape: BoxShape.circle,
                   ),
-                  if (!last)
-                    Expanded(
-                      child: Container(
-                        key: const ValueKey('step line'),
-                        width: 2,
-                        color: colors.outlineVariant,
+                  child: SvgIcon(step.icon, size: 22, color: colors.onSurface),
+                ),
+                if (!last)
+                  Expanded(
+                    child: Container(
+                      key: const ValueKey('step line'),
+                      width: 2,
+                      color: colors.outlineVariant,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                // The gap to the next step sits inside the row, so the
+                // line runs on to the next icon.
+                padding: EdgeInsets.only(top: 2, bottom: last ? 0 : 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      step.title,
+                      style: AppText.label.copyWith(color: colors.onSurface),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      step.text,
+                      style: AppText.caption.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
-                ],
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Padding(
-                  // The gap to the next step sits inside the row, so the
-                  // line runs on to the next icon.
-                  padding: EdgeInsets.only(top: 2, bottom: last ? 0 : 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        step.title,
-                        style: AppText.label.copyWith(color: colors.onSurface),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        step.text,
+                      decoration: ShapeDecoration(
+                        color: colors.surface,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(
+                        step.tool,
                         style: AppText.caption.copyWith(
+                          fontWeight: FontWeight.w600,
                           color: colors.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 3,
-                        ),
-                        decoration: ShapeDecoration(
-                          color: colors.surface,
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Text(
-                          step.tool,
-                          style: AppText.caption.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

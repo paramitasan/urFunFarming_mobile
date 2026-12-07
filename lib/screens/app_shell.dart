@@ -37,6 +37,12 @@ enum AppDestination {
         home || gardens || journal || care => true,
         market || forum || explore => false,
       };
+
+  /// The pages only a grower can open.
+  bool get growerOnly => switch (this) {
+        gardens || journal || care => true,
+        home || market || forum || explore => false,
+      };
 }
 
 /// The app frame: app bar on top, the floating bottom bar(s), and the page
@@ -277,6 +283,8 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    // Logged out, or not a grower after all: back to Home.
+    if (_current.growerOnly && !_grower) _current = AppDestination.home;
     return Scaffold(
       // Pages scroll behind the bars.
       extendBody: true,
@@ -320,9 +328,8 @@ class _AppShellState extends State<AppShell> {
       bottomNavigationBar: BottomBars(
         current: _current,
         onSelect: _select,
-        // Visitors see the grower tools too; a buyer who does not grow
-        // does not.
-        showTools: (_visitor || _grower) && _current.inHomeSection,
+        // Only growers get the tools, as on the website.
+        showTools: _grower && _current.inHomeSection,
         hidden: _barHidden,
       ),
     );

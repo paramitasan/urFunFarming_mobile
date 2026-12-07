@@ -73,7 +73,7 @@ Future<List<ForumQuestion>> newestQuestions(MarketApi api) async {
 }
 
 /// Figma: From the forum. The two newest questions; hidden while loading,
-/// on errors, or when there are none.
+/// with a message on errors or when there are none.
 class ForumPreview extends StatefulWidget {
   const ForumPreview({
     super.key,
@@ -104,9 +104,26 @@ class _ForumPreviewState extends State<ForumPreview> {
     return FutureBuilder<List<ForumQuestion>>(
       future: _questions,
       builder: (context, snapshot) {
-        final questions = snapshot.data?.take(ForumPreview.shown).toList();
-        if (questions == null || questions.isEmpty) {
+        if (snapshot.connectionState != ConnectionState.done) {
           return const SizedBox.shrink();
+        }
+        final questions =
+            snapshot.data?.take(ForumPreview.shown).toList() ?? const [];
+        if (questions.isEmpty) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionHeading(
+                title: 'From the forum',
+                onSeeAll: widget.onSeeAll,
+                gapAbove: widget.gap,
+                gapBelow: 10,
+              ),
+              SectionMessage(snapshot.hasError
+                  ? 'Couldn’t load the questions. Try again later.'
+                  : 'No questions yet. Be the first to ask.'),
+            ],
+          );
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -139,23 +139,27 @@ void main() {
     });
   }
 
-  for (final (tool, page) in [
-    ('My gardens', GardensPage),
-    ('Plant journal', JournalPage),
-    ('Plant care', CarePage),
-    ('Market', MarketScreen),
-  ]) {
-    testWidgets('the "$tool" step opens $page', (tester) async {
-      // Wide, as the Market header overflows a phone in the test font.
-      tallView(tester, 800);
-      await tester.pumpWidget(visitorShell());
+  testWidgets('the How it works steps are not links', (tester) async {
+    tallView(tester, 800);
+    await tester.pumpWidget(visitorShell());
+    await tester.pumpAndSettle();
+    final steps = find.byType(HowItWorks);
+    expect(find.descendant(of: steps, matching: find.byType(InkWell)),
+        findsNothing);
+    for (final tool in [
+      'My gardens',
+      'Plant journal',
+      'Plant care',
+      'Market'
+    ]) {
+      await tester.tap(find.descendant(of: steps, matching: find.text(tool)));
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(
-          of: find.byType(HowItWorks), matching: find.text(tool)));
-      await tester.pumpAndSettle();
-      expect(find.byType(page), findsOneWidget);
-    });
-  }
+      expect(find.byType(HomeHero), findsOneWidget, reason: tool);
+    }
+    for (final page in [GardensPage, JournalPage, CarePage, MarketScreen]) {
+      expect(find.byType(page), findsNothing);
+    }
+  });
 
   testWidgets('the line runs from icon to icon', (tester) async {
     tallView(tester);

@@ -154,7 +154,7 @@ class HomePage extends StatelessWidget {
           ),
         if (visitor) ...[
           SizedBox(height: gap),
-          HowItWorks(onOpen: onOpen),
+          const HowItWorks(),
           if (marketApi case final api?)
             ForumPreview(
               api: api,
@@ -235,7 +235,7 @@ class _TileSection extends StatelessWidget {
   }
 }
 
-/// Figma: Fresh from nearby rooftops. Hidden on errors or when empty.
+/// Figma: Fresh from nearby rooftops. Says so when there is nothing to show.
 class _FreshListings extends StatefulWidget {
   const _FreshListings({
     required this.api,
@@ -284,6 +284,7 @@ class _FreshListingsState extends State<_FreshListings> {
       future: _page,
       builder: (context, snapshot) {
         final List<Widget> cards;
+        String? message;
         if (snapshot.connectionState != ConnectionState.done) {
           cards = const [
             ListingCardPlaceholder(),
@@ -297,12 +298,16 @@ class _FreshListingsState extends State<_FreshListings> {
               ListingCard(listing: listing, onView: () => _open(listing)),
           ];
         } else {
-          return const SizedBox.shrink();
+          cards = const [];
+          message = snapshot.hasError
+              ? 'Couldn’t load the listings. Try again later.'
+              : 'No listings yet.';
         }
         return _ListingsSection(
           gap: widget.gap,
           onSeeAll: widget.onSeeAll,
           cards: cards,
+          message: message,
         );
       },
     );
@@ -314,11 +319,15 @@ class _ListingsSection extends StatelessWidget {
     required this.gap,
     required this.onSeeAll,
     required this.cards,
+    this.message,
   });
 
   final double gap;
   final VoidCallback onSeeAll;
   final List<Widget> cards;
+
+  /// Shown instead of the cards.
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -331,20 +340,23 @@ class _ListingsSection extends StatelessWidget {
           gapAbove: gap,
           gapBelow: 10,
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < cards.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 10),
-                  cards[i],
+        if (message case final message?)
+          SectionMessage(message)
+        else
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < cards.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    cards[i],
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
       ],
     );
   }

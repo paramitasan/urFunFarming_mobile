@@ -78,26 +78,33 @@ void main() {
     expect(paths, ['/api/marketplace/listings/']);
   });
 
-  testWidgets('no listings hides the section', (tester) async {
+  const failed = 'Couldn’t load the listings. Try again later.';
+
+  testWidgets('no listings keeps the title and says so', (tester) async {
     await pumpHome(tester, apiWith((_) async => catalogOf(0)));
     await tester.pump();
-    expect(find.text(heading), findsNothing);
+    expect(find.text(heading), findsOneWidget);
+    expect(find.text('No listings yet.'), findsOneWidget);
     expect(find.byType(ListingCardPlaceholder), findsNothing);
+    expect(find.byType(ListingCard), findsNothing);
   });
 
-  testWidgets('a server error hides the section', (tester) async {
+  testWidgets('a server error keeps the title with a message', (tester) async {
     await pumpHome(
         tester, apiWith((_) async => reply({'detail': 'Server error'}, 500)));
     await tester.pump();
-    expect(find.text(heading), findsNothing);
+    expect(find.text(heading), findsOneWidget);
+    expect(find.text(failed), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a network failure hides the section', (tester) async {
+  testWidgets('a network failure keeps the title with a message',
+      (tester) async {
     await pumpHome(
         tester, apiWith((_) async => throw http.ClientException('offline')));
     await tester.pump();
-    expect(find.text(heading), findsNothing);
+    expect(find.text(heading), findsOneWidget);
+    expect(find.text(failed), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

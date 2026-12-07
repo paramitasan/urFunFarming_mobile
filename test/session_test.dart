@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/main.dart';
 import 'package:urfunfarming_mobile/auth/screens/login_page.dart';
+import 'package:urfunfarming_mobile/gardens/screens/gardens_page.dart';
 import 'package:urfunfarming_mobile/marketplace/listing_detail.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/screens/home.dart';
@@ -128,8 +129,8 @@ void main() {
 
     expect(logIn, findsOneWidget);
     expect(find.byType(ProfileMenuButton), findsNothing);
-    // Visitors see the grower tools, but no greeting.
-    expect(find.byType(GrowerToolsBar), findsOneWidget);
+    // No grower tools and no greeting, as on the website.
+    expect(find.byType(GrowerToolsBar), findsNothing);
     expect(find.textContaining('Good '), findsNothing);
     expect(server.paths, isNot(contains('/api/auth/me/')));
   });
@@ -157,7 +158,7 @@ void main() {
     final server = FakeServer(grower: false);
     await tester.pumpWidget(MyApp(marketApi: server.api()));
     await tester.pumpAndSettle();
-    expect(find.byType(GrowerToolsBar), findsOneWidget);
+    expect(find.byType(GrowerToolsBar), findsNothing);
 
     await signIn(tester);
     expect(find.byType(GrowerToolsBar), findsNothing);
@@ -318,6 +319,33 @@ void main() {
     expect(find.textContaining('Good '), findsNothing);
   });
 
+  testWidgets('a grower whose session ends on My gardens goes back to Home',
+      (tester) async {
+    final server = FakeServer();
+    await tester.pumpWidget(MyApp(marketApi: server.api()));
+    await tester.pumpAndSettle();
+    await signIn(tester);
+    await tester.tap(find.descendant(
+        of: find.byType(GrowerToolsBar), matching: find.text('My gardens')));
+    await tester.pumpAndSettle();
+    expect(find.byType(GardensPage), findsOneWidget);
+
+    // The profile page finds the token expired; back in the shell the user
+    // is a visitor, who cannot open My gardens.
+    server.revoked = true;
+    await tester.tap(find.byType(ProfileMenuButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+
+    expect(logIn, findsOneWidget);
+    expect(find.byType(GardensPage), findsNothing);
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(GrowerToolsBar), findsNothing);
+  });
+
   testWidgets('Log out still works when the server cannot be reached',
       (tester) async {
     final server = FakeServer(logoutFails: true);
@@ -344,14 +372,7 @@ void main() {
     }
 
     expect(find.byType(VisitorNotice), findsNothing, reason: 'Home');
-    for (final page in [
-      'My gardens',
-      'Plant journal',
-      'Plant care',
-      'Forum',
-      'Explore',
-    ]) {
-      if (page == 'Forum') await open('Home');
+    for (final page in ['Forum', 'Explore']) {
       await open(page);
       expect(find.text('Browsing as a visitor · view only'), findsOneWidget,
           reason: page);
