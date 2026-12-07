@@ -111,6 +111,23 @@ class _AppShellState extends State<AppShell> {
     if (mounted) setState(_readSession);
   }
 
+  // Back to a visitor on Home. The session is gone even when the server
+  // cannot be reached.
+  Future<void> _logOut() async {
+    try {
+      await _marketApi.logout();
+    } on MarketFailure {
+      // Nothing to show: the app forgot the token either way.
+    }
+    if (!mounted) return;
+    _drift = 0;
+    setState(() {
+      _current = AppDestination.home;
+      _barHidden = false;
+      _readSession();
+    });
+  }
+
   @override
   void dispose() {
     _ownedMarketApi?.client.close();
@@ -211,6 +228,7 @@ class _AppShellState extends State<AppShell> {
                       : ProfileMenuButton(
                           userName: _user?.displayName ?? _session!.name,
                           roles: _user?.roles ?? '',
+                          onLogOut: _logOut,
                         ),
                 ),
               ],

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/main.dart';
 import 'package:urfunfarming_mobile/marketplace/forms.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
+import 'package:urfunfarming_mobile/screens/home.dart';
 import 'package:urfunfarming_mobile/widgets/grower_tools_bar.dart';
 import 'package:urfunfarming_mobile/widgets/main_nav_bar.dart';
 import 'package:urfunfarming_mobile/widgets/profile_menu.dart';
@@ -18,10 +19,12 @@ http.Response reply(Object body, [int status = 200]) =>
 
 /// A fake server with one account, ayu / garden123, who grows when [grower].
 class FakeServer {
-  FakeServer({this.grower = true, this.meStatus = 200});
+  FakeServer(
+      {this.grower = true, this.meStatus = 200, this.logoutFails = false});
 
   final bool grower;
   final int meStatus;
+  final bool logoutFails;
   final paths = <String>[];
 
   Map<String, Object> get user => {
@@ -31,10 +34,15 @@ class FakeServer {
         'is_buyer': true,
       };
 
-  MarketApi api({MarketSession? session}) =>
+  MarketApi api(
+          {MarketSession? session, void Function(http.Request)? onRequest}) =>
       MarketApi(Uri.parse('https://example.test'), MockClient((r) async {
         paths.add(r.url.path);
+        onRequest?.call(r);
         switch (r.url.path) {
+          case '/api/auth/logout/':
+            if (logoutFails) throw http.ClientException('offline');
+            return http.Response('', 204);
           case '/api/auth/login/':
             final body = jsonDecode(r.body) as Map;
             return body['password'] == 'garden123'
@@ -142,5 +150,48 @@ void main() {
 
     expect(logIn, findsOneWidget);
     expect(find.byType(ProfileMenuButton), findsNothing);
+  });
+
+  testWidgets('Log out tells the server and returns to visitor on Home',
+      (tester) async {
+    final server = FakeServer();
+    final requests = <http.Request>[];
+    final api = server.api(onRequest: requests.add);
+    await tester.pumpWidget(MyApp(marketApi: api));
+    await tester.pumpAndSettle();
+    await signIn(tester);
+    await tester.tap(find.descendant(
+        of: find.byType(MainNavBar), matching: find.text('Forum')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(ProfileMenuButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log out'));
+    await tester.pumpAndSettle();
+
+    final logout =
+        requests.singleWhere((r) => r.url.path == '/api/auth/logout/');
+    expect(logout.method, 'POST');
+    expect(logout.headers['Authorization'], 'Token tok');
+    expect(api.session, isNull);
+    expect(logIn, findsOneWidget);
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.textContaining('Good '), findsNothing);
+  });
+
+  testWidgets('Log out still works when the server cannot be reached',
+      (tester) async {
+    final server = FakeServer(logoutFails: true);
+    await tester.pumpWidget(MyApp(
+        marketApi: server.api(
+            session: const MarketSession('tok', 'Ayu Lestari', true))));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(ProfileMenuButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log out'));
+    await tester.pumpAndSettle();
+    expect(logIn, findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

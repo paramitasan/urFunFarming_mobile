@@ -734,15 +734,19 @@ void main() {
       expect(find.byType(HomePage), findsOneWidget);
     });
 
-    testWidgets('Log out closes the menu and explains it is not ready',
+    testWidgets('Log out closes the menu and returns to visitor on Home',
         (tester) async {
       await tester.pumpWidget(shell());
+      await tester.tap(mainTab('Forum'));
+      await tester.pumpAndSettle();
       await openMenu(tester);
 
       await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
       expect(find.text('Log out'), findsNothing);
-      expect(find.text('Log out is not available yet.'), findsOneWidget);
+      expect(find.byType(ProfileMenuButton), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Log in'), findsOneWidget);
+      expect(find.byType(HomePage), findsOneWidget);
     });
   });
 }

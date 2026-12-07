@@ -15,12 +15,16 @@ class ProfileMenuButton extends StatelessWidget {
     super.key,
     required this.userName,
     required this.roles,
+    required this.onLogOut,
   });
 
   final String userName;
 
   /// e.g. "Grower and buyer".
   final String roles;
+
+  /// Called after the menu closes with "Log out".
+  final VoidCallback onLogOut;
 
   @override
   Widget build(BuildContext context) {
@@ -62,13 +66,7 @@ class ProfileMenuButton extends StatelessWidget {
           MaterialPageRoute<void>(builder: (_) => const ProfilePage()),
         );
       case _MenuChoice.logOut:
-        // TODO: call /api/auth/logout/ and clear the saved token once login
-        // exists.
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text('Log out is not available yet.')),
-          );
+        onLogOut();
       case null:
         break; // Closed with X, the dimmed area or Back.
     }
