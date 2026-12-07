@@ -49,6 +49,7 @@ class AccountProfile {
     this.location = '',
     this.area = '',
     this.city = '',
+    this.memberSince,
   });
 
   factory AccountProfile.fromJson(Json json) {
@@ -65,6 +66,7 @@ class AccountProfile {
       location: text('location'),
       area: text('area'),
       city: text('city'),
+      memberSince: DateTime.tryParse(text('date_joined'))?.toLocal(),
     );
   }
 
@@ -82,6 +84,9 @@ class AccountProfile {
   /// The district and city of [location].
   final String area;
   final String city;
+
+  /// When the account was made; null until the server sends date_joined.
+  final DateTime? memberSince;
 
   /// "Tebet, Jakarta Selatan", or empty.
   String get place => [area, city].where((s) => s.isNotEmpty).join(', ');

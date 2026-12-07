@@ -97,7 +97,21 @@ void main() {
     final logo =
         find.descendant(of: find.byType(AppBar), matching: find.byType(Image));
     expect(tester.getTopLeft(logo).dx, 20);
+    expect(tester.getSize(logo).height, 40);
   }, variant: TargetPlatformVariant.all());
+
+  testWidgets('the bigger logo and Log in fit a 320 px phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MyApp(marketApi: fakeMarketApi(session: null)));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final logo = tester.getRect(
+        find.descendant(of: find.byType(AppBar), matching: find.byType(Image)));
+    final logIn = tester.getRect(find.widgetWithText(OutlinedButton, 'Log in'));
+    expect(logo.right, lessThan(logIn.left));
+  });
 
   testWidgets('the app starts on Home', (tester) async {
     await tester.pumpWidget(MyApp(marketApi: fakeMarketApi()));

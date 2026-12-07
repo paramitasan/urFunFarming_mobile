@@ -254,6 +254,8 @@ class _AppShellState extends State<AppShell> {
           roles: _user?.roles ?? '',
           marketApi: _marketApi,
           onSessionCheck: _syncSession,
+          user: _user,
+          onOpenProfile: _openProfile,
         ),
       AppDestination.market => _AboveBars(child: MarketScreen(api: _marketApi)),
       AppDestination.forum => const ForumPage(),
@@ -299,7 +301,7 @@ class _AppShellState extends State<AppShell> {
               titleSpacing: 20,
               title: Image.asset(
                 'assets/images/logo.png',
-                height: 32,
+                height: 40,
                 semanticLabel: 'UrFunFarming',
               ),
               actions: [

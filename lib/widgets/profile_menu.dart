@@ -74,10 +74,15 @@ class ProfileMenuButton extends StatelessWidget {
   }
 }
 
-/// "Muhamad Idris" -> "MI".
+/// Two letters for the avatar.
 String initialsOf(String name) {
-  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
-  return words.take(2).map((w) => w[0].toUpperCase()).join();
+  final words =
+      name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  // As the website: "Muhamad Idris" gives "MI", "Idris" gives "ID".
+  if (words.length == 1) {
+    return words.single.characters.take(2).toString().toUpperCase();
+  }
+  return words.take(2).map((w) => w.characters.first.toUpperCase()).join();
 }
 
 enum _MenuChoice { profile, logOut }

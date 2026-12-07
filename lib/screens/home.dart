@@ -1,11 +1,13 @@
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:urfunfarming_mobile/auth/auth_api.dart';
 import 'package:urfunfarming_mobile/marketplace/listing_detail.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/part_of_day.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
 import 'package:urfunfarming_mobile/screens/forum_preview.dart';
+import 'package:urfunfarming_mobile/screens/home_profile_card.dart';
 import 'package:urfunfarming_mobile/screens/home_visitor.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/home_tile.dart';
@@ -76,6 +78,8 @@ class HomePage extends StatelessWidget {
     this.today,
     this.marketApi,
     this.onSessionCheck,
+    this.user,
+    this.onOpenProfile,
   });
 
   /// Shows the growing tools.
@@ -102,6 +106,12 @@ class HomePage extends StatelessWidget {
   /// Called when a load or a page opened from here may have changed the
   /// session, so the shell can catch up.
   final VoidCallback? onSessionCheck;
+
+  /// The logged-in user, once loaded, for the profile card.
+  final AuthUser? user;
+
+  /// Opens the profile page, from the card's "+ Add" chips.
+  final VoidCallback? onOpenProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +155,25 @@ class HomePage extends StatelessWidget {
           gap: gap,
           onOpen: onOpen,
         ),
-        if (marketApi case final api?)
+        // Logged in, the website shows who you are where visitors get
+        // the newest listings.
+        if (!visitor) ...[
+          SizedBox(height: gap),
+          HomeProfileCard(
+            // A new user (after a profile save) loads the card again.
+            key: ObjectKey(user),
+            user: user ??
+                AuthUser(
+                  username: '',
+                  displayName: userName!,
+                  isGrower: isGrower,
+                  isBuyer: false,
+                ),
+            api: marketApi,
+            onOpenProfile: () => onOpenProfile?.call(),
+            onSessionCheck: onSessionCheck,
+          ),
+        ] else if (marketApi case final api?)
           _FreshListings(
             api: api,
             gap: gap,

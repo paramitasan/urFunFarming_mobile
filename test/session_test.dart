@@ -151,7 +151,10 @@ void main() {
 
     expect(find.byType(LoginPage), findsNothing);
     expect(logIn, findsNothing);
-    expect(find.text('AL'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(ProfileMenuButton), matching: find.text('AL')),
+        findsOneWidget);
     expect(find.text('Ayu Lestari.'), findsOneWidget);
     expect(find.textContaining('· Grower and buyer'), findsOneWidget);
     expect(server.paths, contains('/api/auth/me/'));
@@ -247,7 +250,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(logIn, findsNothing);
-    expect(find.text('AL'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(ProfileMenuButton), matching: find.text('AL')),
+        findsOneWidget);
     expect(find.text('Ayu Lestari.'), findsOneWidget);
     expect(find.textContaining('· Grower and buyer'), findsOneWidget);
     expect(find.byType(GrowerToolsBar), findsOneWidget);

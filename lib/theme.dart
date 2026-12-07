@@ -14,6 +14,7 @@ class AppColors {
   static const muted = Color(0xFF386C5F); // text/secondary
   static const onPrimary = Color(0xFF0B2E1D); // text/on-primary
   static const border = Color(0xFFD9EDDF); // border/subtle
+  static const field = Color(0xFFC9DFCB); // border/field, dashed chips
   static const danger = Color(0xFFB5452F); // status/error
 
   static const navActive = Color(0xFFD9EDDF); // navbar/item-active-bg
