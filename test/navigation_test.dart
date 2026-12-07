@@ -88,6 +88,17 @@ Finder growerTool(String label) => find.descendant(
     of: find.byType(GrowerToolsBar), matching: find.text(label));
 
 void main() {
+  testWidgets('the logo sits on the left of the app bar', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MyApp(marketApi: fakeMarketApi(session: null)));
+    await tester.pumpAndSettle();
+    final logo =
+        find.descendant(of: find.byType(AppBar), matching: find.byType(Image));
+    expect(tester.getTopLeft(logo).dx, 20);
+  }, variant: TargetPlatformVariant.all());
+
   testWidgets('the app starts on Home', (tester) async {
     await tester.pumpWidget(MyApp(marketApi: fakeMarketApi()));
     await tester.pumpAndSettle();

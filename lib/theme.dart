@@ -242,6 +242,9 @@ ThemeData appTheme() {
     colorScheme: colorScheme,
     scaffoldBackgroundColor: AppColors.background,
     appBarTheme: const AppBarTheme(
+      // Figma: the logo sits on the left, on iPhone and in Chrome on a Mac
+      // too (Flutter centers it there by default).
+      centerTitle: false,
       backgroundColor: AppColors.background,
       foregroundColor: AppColors.forest,
       surfaceTintColor: Colors.transparent,
