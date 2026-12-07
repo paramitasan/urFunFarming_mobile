@@ -127,8 +127,14 @@ class _AppShellState extends State<AppShell> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => ProfilePage(api: _marketApi)),
     );
-    // The page may have found the session over.
-    if (mounted) setState(_readSession);
+    if (!mounted) return;
+    _drift = 0;
+    setState(() {
+      // Back from the page with the bars up, whatever the scroll was.
+      _barHidden = false;
+      // The page may have found the session over.
+      _readSession();
+    });
   }
 
   // Back to a visitor on Home. The session is gone even when the server
@@ -217,7 +223,7 @@ class _AppShellState extends State<AppShell> {
           roles: _user?.roles ?? '',
           marketApi: _marketApi,
         ),
-      AppDestination.market => MarketScreen(api: _marketApi),
+      AppDestination.market => _AboveBars(child: MarketScreen(api: _marketApi)),
       AppDestination.forum => const ForumPage(),
       AppDestination.explore => const ExplorePage(),
       AppDestination.gardens => const GardensPage(),
@@ -291,6 +297,25 @@ class _AppShellState extends State<AppShell> {
         showTools: (_visitor || _grower) && _current.inHomeSection,
         hidden: _barHidden,
       ),
+    );
+  }
+}
+
+/// Tells a page with its own Scaffold how much of the bottom the floating
+/// bars cover, so its floating button sits above them, not under.
+class _AboveBars extends StatelessWidget {
+  const _AboveBars({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        viewPadding: media.viewPadding.copyWith(bottom: media.padding.bottom),
+      ),
+      child: child,
     );
   }
 }

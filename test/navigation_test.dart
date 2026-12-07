@@ -16,6 +16,7 @@ import 'package:urfunfarming_mobile/forum/screens/forum_page.dart';
 import 'package:urfunfarming_mobile/gardens/screens/gardens_page.dart';
 import 'package:urfunfarming_mobile/journal/screens/journal_page.dart';
 import 'package:urfunfarming_mobile/main.dart';
+import 'package:urfunfarming_mobile/marketplace/forms.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/marketplace/market_screen.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
@@ -666,6 +667,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(barHidden(tester, GrowerToolsBar), isFalse);
     });
+
+    testWidgets('coming back from the profile page shows the bars again',
+        (tester) async {
+      await phone(tester);
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(barHidden(tester, GrowerToolsBar), isTrue);
+
+      await tester.tap(find.byType(ProfileMenuButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(barHidden(tester, GrowerToolsBar), isFalse);
+    });
+
+    for (final gestureBar in [0.0, 34.0]) {
+      testWidgets(
+          'a grower\'s Post a harvest sits above the bars and takes a tap '
+          '(gesture bar $gestureBar)', (tester) async {
+        // Wide enough for the Market header in the test font.
+        tester.view.physicalSize = const Size(480, 844);
+        tester.view.devicePixelRatio = 1;
+        tester.view.padding = FakeViewPadding(bottom: gestureBar);
+        tester.view.viewPadding = FakeViewPadding(bottom: gestureBar);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(
+            theme: appTheme(), home: AppShell(marketApi: catalogApi(12))));
+        await tester.pumpAndSettle();
+        await tester.tap(mainTab('Market'));
+        await tester.pumpAndSettle();
+
+        final button = find.byType(FloatingActionButton);
+        final bar = tester.getRect(find.byType(MainNavBar));
+        expect(tester.getRect(button).bottom, lessThanOrEqualTo(bar.top - 8));
+        expect(button.hitTestable(), findsOneWidget);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.byType(EditHarvest), findsOneWidget);
+      });
+    }
 
     testWidgets('with a screen reader the bars never hide', (tester) async {
       tester.view.physicalSize = const Size(375, 667);
