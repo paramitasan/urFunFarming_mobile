@@ -320,18 +320,133 @@ class _ProfilePageState extends State<ProfilePage> {
         onPressed: _saving ? null : _save,
         expand: true,
       ),
-      const SizedBox(height: 4),
+      const SizedBox(height: 3),
       TextButton(
         onPressed: _saving ? null : _cancel,
         style: TextButton.styleFrom(
           foregroundColor: colors.onSurfaceVariant,
           minimumSize: const Size(0, 44),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle:
               Theme.of(context).textTheme.labelLarge!.merge(AppText.button),
         ),
         child: const Text('Cancel'),
       ),
+      // With Cancel's 44 px tap area, Figma's 20 px gap to the next card.
+      const SizedBox(height: 8),
+      _PasswordCard(auth: _auth),
     ];
+  }
+}
+
+/// Figma: Change password.
+class _PasswordCard extends StatefulWidget {
+  const _PasswordCard({required this.auth});
+
+  final AuthApi auth;
+
+  @override
+  State<_PasswordCard> createState() => _PasswordCardState();
+}
+
+class _PasswordCardState extends State<_PasswordCard> {
+  final _old = TextEditingController();
+  final _new1 = TextEditingController();
+  final _new2 = TextEditingController();
+  bool _busy = false;
+  Map<String, String> _errors = {};
+  String? _alert;
+
+  // Django's wording.
+  static const _required = 'This field is required.';
+  static const _mismatch = 'The two password fields didn’t match.';
+
+  @override
+  void dispose() {
+    _old.dispose();
+    _new1.dispose();
+    _new2.dispose();
+    super.dispose();
+  }
+
+  Future<void> _update() async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    final errors = {
+      if (_old.text.isEmpty) 'old': _required,
+      if (_new1.text.isEmpty) 'new1': _required,
+      if (_new2.text.isEmpty)
+        'new2': _required
+      else if (_new1.text.isNotEmpty && _new1.text != _new2.text)
+        'new2': _mismatch,
+    };
+    setState(() {
+      _errors = errors;
+      _alert = null;
+      _busy = errors.isEmpty;
+    });
+    if (errors.isNotEmpty) return;
+    try {
+      await widget.auth.changePassword(
+        oldPassword: _old.text,
+        newPassword1: _new1.text,
+        newPassword2: _new2.text,
+      );
+    } on MarketFailure catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _alert = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final alert = _alert;
+    return FormSection(
+      title: 'Change password',
+      subtitle: 'You’ll stay logged in on this device after changing it.',
+      children: [
+        AppField(
+          label: 'Current password',
+          controller: _old,
+          hint: 'Your current password',
+          error: _errors['old'],
+          obscure: true,
+          autofillHints: const [AutofillHints.password],
+          textInputAction: TextInputAction.next,
+        ),
+        AppField(
+          label: 'New password',
+          controller: _new1,
+          hint: '8+ characters',
+          helper: 'Not too similar to your username, and not only numbers.',
+          error: _errors['new1'],
+          obscure: true,
+          autofillHints: const [AutofillHints.newPassword],
+          textInputAction: TextInputAction.next,
+        ),
+        AppField(
+          label: 'Confirm new password',
+          controller: _new2,
+          hint: 'Type it again',
+          error: _errors['new2'],
+          obscure: true,
+          autofillHints: const [AutofillHints.newPassword],
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _update(),
+        ),
+        if (alert != null) AppAlert(alert, error: true),
+        AppButton(
+          label: _busy ? 'Updating…' : 'Update password',
+          onPressed: _busy ? null : _update,
+          style: AppButtonStyle.outline,
+          expand: true,
+        ),
+      ],
+    );
   }
 }
 

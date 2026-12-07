@@ -241,4 +241,68 @@ void main() {
       expect(alert.bottom, lessThanOrEqualTo(844));
     });
   });
+
+  group('change password', () {
+    final update = find.widgetWithText(AppButton, 'Update password');
+
+    testWidgets('empty fields are marked and nothing is sent', (tester) async {
+      final seen = <http.Request>[];
+      await pumpProfile(tester, meApi(idris, seen: seen));
+      await tester.tap(update);
+      await tester.pump();
+
+      expect(find.text('This field is required.'), findsNWidgets(3));
+      expect(find.byType(AppAlert), findsNothing);
+      expect(seen, hasLength(1));
+    });
+
+    testWidgets('a different confirmation is marked', (tester) async {
+      await pumpProfile(tester, meApi(idris));
+      await tester.enterText(field('Current password'), 'garden123');
+      await tester.enterText(field('New password'), 'harvest456');
+      await tester.enterText(field('Confirm new password'), 'harvest457');
+      await tester.tap(update);
+      await tester.pump();
+      expect(
+          find.text('The two password fields didn’t match.'), findsOneWidget);
+      expect(find.byType(AppAlert), findsNothing);
+    });
+
+    testWidgets('Update password says it is not available yet', (tester) async {
+      final seen = <http.Request>[];
+      await pumpProfile(tester, meApi(idris, seen: seen));
+      for (final label in ['Current password', 'New password']) {
+        expect(tester.widget<TextField>(field(label)).obscureText, isTrue);
+      }
+      await tester.enterText(field('Current password'), 'garden123');
+      await tester.enterText(field('New password'), 'harvest456');
+      await tester.enterText(field('Confirm new password'), 'harvest456');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      final alert = find.widgetWithText(
+          AppAlert, 'Changing your password is not available yet.');
+      expect(alert, findsOneWidget);
+      // Shown in the card, just above its button.
+      expect(
+          tester.getRect(alert).bottom, lessThan(tester.getRect(update).top));
+      expect(find.text('This field is required.'), findsNothing);
+      expect(seen, hasLength(1));
+    });
+  });
+
+  testWidgets('Save, Cancel and the password card keep Figma\'s spacing',
+      (tester) async {
+    await pumpProfile(tester, meApi(idris));
+    final saveButton =
+        tester.getRect(find.widgetWithText(AppButton, 'Save changes'));
+    final card = tester.getRect(find
+        .ancestor(
+            of: find.text('Change password'), matching: find.byType(Container))
+        .first);
+    // Figma: 14 px, Cancel's 21 px line, 20 px.
+    expect(card.top - saveButton.bottom, 55);
+    expect(
+        tester.getSize(find.widgetWithText(TextButton, 'Cancel')).height, 44);
+  });
 }
