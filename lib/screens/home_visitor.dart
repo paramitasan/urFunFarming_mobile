@@ -5,6 +5,7 @@ import 'package:urfunfarming_mobile/part_of_day.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
+import 'package:urfunfarming_mobile/widgets/role_card.dart';
 import 'package:urfunfarming_mobile/widgets/sky_scene.dart';
 import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
@@ -330,6 +331,79 @@ class _StepRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Figma: Join. Pick the roles, then sign up with them ticked.
+class JoinCard extends StatefulWidget {
+  const JoinCard({super.key, required this.onCreateAccount});
+
+  final void Function({bool grower, bool buyer}) onCreateAccount;
+
+  @override
+  State<JoinCard> createState() => _JoinCardState();
+}
+
+class _JoinCardState extends State<JoinCard>
+    with AutomaticKeepAliveClientMixin {
+  // Figma ticks "I grow food" to start with.
+  bool _grower = true;
+  bool _buyer = false;
+
+  // Keeps the ticks when the card scrolls out of the list and back.
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+      decoration: BoxDecoration(
+        color: AppColors.forest,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'Start with one role.\nAdd the other any time.',
+              style: AppText.h2.copyWith(color: AppColors.surface),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Pick one or both. You can change it later in your profile.',
+            style: AppText.small.copyWith(color: AppColors.border),
+          ),
+          const SizedBox(height: 14),
+          RoleCard(
+            title: 'I grow food',
+            description: 'Track your gardens, keep a plant journal, get care '
+                'tasks and list your harvest.',
+            selected: _grower,
+            onChanged: (value) => setState(() => _grower = value),
+          ),
+          const SizedBox(height: 10),
+          RoleCard(
+            title: 'I buy local produce',
+            description: 'Browse harvests near you and contact the grower to '
+                'arrange pickup.',
+            selected: _buyer,
+            onChanged: (value) => setState(() => _buyer = value),
+          ),
+          const SizedBox(height: 10),
+          AppButton(
+            label: 'Create account',
+            expand: true,
+            onPressed: () =>
+                widget.onCreateAccount(grower: _grower, buyer: _buyer),
+          ),
+        ],
       ),
     );
   }

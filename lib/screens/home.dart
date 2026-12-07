@@ -155,6 +155,10 @@ class HomePage extends StatelessWidget {
               gap: gap,
               onSeeAll: () => onOpen(AppDestination.forum),
             ),
+          if (onCreateAccount case final onCreateAccount?) ...[
+            SizedBox(height: gap),
+            JoinCard(onCreateAccount: onCreateAccount),
+          ],
         ],
       ],
     );
