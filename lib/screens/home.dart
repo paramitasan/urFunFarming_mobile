@@ -174,16 +174,17 @@ class HomePage extends StatelessWidget {
             onOpenProfile: () => onOpenProfile?.call(),
             onSessionCheck: onSessionCheck,
           ),
-        ] else if (marketApi case final api?)
-          _FreshListings(
-            api: api,
-            gap: gap,
-            onSeeAll: () => onOpen(AppDestination.market),
-            onSessionCheck: onSessionCheck,
-          ),
+        ],
         if (visitor) ...[
           SizedBox(height: gap),
           const HowItWorks(),
+          if (marketApi case final api?)
+            _FreshListings(
+              api: api,
+              gap: gap,
+              onSeeAll: () => onOpen(AppDestination.market),
+              onSessionCheck: onSessionCheck,
+            ),
           if (marketApi case final api?)
             ForumPreview(
               api: api,
