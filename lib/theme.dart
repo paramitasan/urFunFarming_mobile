@@ -63,6 +63,11 @@ class AppNavbar {
   static const toolsPillHeight = 36.0;
   static const toolsPillPaddingX = 7.0;
   static const toolsInset = (toolsHeight - toolsPillHeight) / 2;
+
+  // The page shows a little through both bars, a bit more through the
+  // grower tools.
+  static const backgroundAlpha = 217; // 85%
+  static const toolsBackgroundAlpha = 191; // 75%
 }
 
 /// Figma text styles. Add the colour with copyWith.

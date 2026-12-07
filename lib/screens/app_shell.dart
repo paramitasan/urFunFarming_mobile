@@ -1,5 +1,4 @@
-import 'dart:async';
-
+import 'dart:math' as math;
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -55,8 +54,12 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   AppDestination _current = AppDestination.home;
-  bool _toolsHidden = false;
-  Timer? _showTools;
+  bool _barHidden = false;
+  // How far the page has scrolled in its current direction.
+  double _drift = 0;
+
+  // Scrolling this far down hides the top bar; this far up shows it.
+  static const _scrollToToggle = 12.0;
 
   // One marketplace API for the whole app, created the first time Market
   // opens, so the saved sign-in survives switching tabs.
@@ -66,33 +69,59 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
-    _showTools?.cancel();
     _ownedMarketApi?.client.close();
     super.dispose();
   }
 
   void _select(AppDestination destination) {
     if (destination == _current) return;
-    _showTools?.cancel();
+    _drift = 0;
     setState(() {
       _current = destination;
-      _toolsHidden = false;
+      _barHidden = false;
     });
   }
 
-  // Hides the grower tools while the page scrolls.
+  // Scrolling down hides the top bar until the page scrolls up a little.
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
-    if (n is ScrollUpdateNotification) {
-      _showTools?.cancel();
-      if (!_toolsHidden) setState(() => _toolsHidden = true);
-    } else if (n is ScrollEndNotification) {
-      _showTools?.cancel();
-      _showTools = Timer(const Duration(milliseconds: 250), () {
-        if (mounted) setState(() => _toolsHidden = false);
-      });
+    if (n is! ScrollUpdateNotification) return false;
+    final metrics = n.metrics;
+    if (metrics.pixels <= metrics.minScrollExtent) {
+      _drift = 0;
+      _setBarHidden(false);
+      return false;
+    }
+    // Only the part inside the page's ends counts, not the bounce past them.
+    double inside(double pixels) => math.min(
+          math.max(pixels, metrics.minScrollExtent),
+          metrics.maxScrollExtent,
+        );
+    final delta = inside(metrics.pixels) -
+        inside(metrics.pixels - (n.scrollDelta ?? 0));
+    if (delta == 0) return false;
+    if (delta.sign != _drift.sign) _drift = 0;
+    _drift += delta;
+    if (_drift > _scrollToToggle) _setBarHidden(true);
+    if (_drift < -_scrollToToggle) _setBarHidden(false);
+    return false;
+  }
+
+  // A page that got too short to scroll, or is back at its top, shows the
+  // bar again, since nothing else could bring it back.
+  bool _onMetrics(ScrollMetricsNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final metrics = n.metrics;
+    if (metrics.maxScrollExtent <= metrics.minScrollExtent ||
+        metrics.pixels <= metrics.minScrollExtent) {
+      _drift = 0;
+      _setBarHidden(false);
     }
     return false;
+  }
+
+  void _setBarHidden(bool hidden) {
+    if (hidden != _barHidden) setState(() => _barHidden = hidden);
   }
 
   Widget _page() {
@@ -138,15 +167,18 @@ class _AppShellState extends State<AppShell> {
                 ),
               ],
             ),
-      body: NotificationListener<ScrollNotification>(
-        onNotification: _onScroll,
-        child: KeyedSubtree(key: ValueKey(_current), child: _page()),
+      body: NotificationListener<ScrollMetricsNotification>(
+        onNotification: _onMetrics,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: KeyedSubtree(key: ValueKey(_current), child: _page()),
+        ),
       ),
       bottomNavigationBar: BottomBars(
         current: _current,
         onSelect: _select,
         showTools: widget.isGrower && _current.inHomeSection,
-        toolsHidden: _toolsHidden,
+        hidden: _barHidden,
       ),
     );
   }

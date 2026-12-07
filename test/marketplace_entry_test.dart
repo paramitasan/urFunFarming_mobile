@@ -48,11 +48,15 @@ void main() {
         .state<ScrollableState>(
             find.descendant(of: list, matching: find.byType(Scrollable)).first)
         .position;
+    final barTop = tester.getTopLeft(find.byType(MainNavBar)).dy;
     position.jumpTo(position.maxScrollExtent);
     await tester.pump();
     expect(tester.getBottomLeft(find.textContaining('No harvests found')).dy,
-        lessThanOrEqualTo(tester.getTopLeft(find.byType(MainNavBar)).dy));
+        lessThanOrEqualTo(barTop));
 
+    // Scrolling down hid the bar; scrolling back up shows it.
+    position.jumpTo(0);
+    await tester.pumpAndSettle();
     await tester.tap(tab('Home'));
     await tester.pumpAndSettle();
     expect(find.byType(MarketScreen), findsNothing);

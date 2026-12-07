@@ -1,5 +1,8 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -17,7 +20,6 @@ import 'package:urfunfarming_mobile/marketplace/market_screen.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
 import 'package:urfunfarming_mobile/screens/home.dart';
 import 'package:urfunfarming_mobile/theme.dart';
-import 'package:urfunfarming_mobile/widgets/bottom_bars.dart';
 import 'package:urfunfarming_mobile/widgets/floating_nav_bar.dart';
 import 'package:urfunfarming_mobile/widgets/grower_tools_bar.dart';
 import 'package:urfunfarming_mobile/widgets/home_tile.dart';
@@ -30,6 +32,31 @@ MarketApi fakeMarketApi() => MarketApi(
     Uri.parse('https://example.test'),
     MockClient((_) async => http.Response(
         jsonEncode({'count': 0, 'page': 1, 'pages': 1, 'results': []}), 200,
+        headers: {'content-type': 'application/json'})));
+
+/// A marketplace API with [count] listings, enough to scroll Market.
+MarketApi catalogApi(int count) => MarketApi(
+    Uri.parse('https://example.test'),
+    MockClient((_) async => http.Response(
+        jsonEncode({
+          'count': count,
+          'page': 1,
+          'pages': 1,
+          'results': [
+            for (var i = 1; i <= count; i++)
+              {
+                'id': 'h$i',
+                'title': 'Harvest $i',
+                'category': 'herbs',
+                'price_label': 'Rp8.000',
+                'price_unit_label': 'bunch',
+                'status_label': 'Available',
+                'city': 'Depok',
+                'area': 'Beji',
+              },
+          ],
+        }),
+        200,
         headers: {'content-type': 'application/json'})));
 
 Widget shell({bool isGrower = true}) => MaterialApp(
@@ -127,11 +154,33 @@ void main() {
     Finder item(Type bar, String label) => find.descendant(
         of: find.byType(bar), matching: find.widgetWithText(NavBarItem, label));
 
-    Color pillFill(WidgetTester tester, Type bar, String label) => tester
-        .widget<Material>(find
+    RenderObject pill(WidgetTester tester, Type bar, String label) =>
+        tester.renderObject(find
             .descendant(of: item(bar, label), matching: find.byType(Material))
-            .first)
-        .color!;
+            .first);
+
+    // The pale grey fill.
+    PaintPattern grey() => paints..rect(color: AppColors.navPressed);
+
+    Rect itemPill(WidgetTester tester, Type bar, String label) =>
+        tester.getRect(find
+            .descendant(of: item(bar, label), matching: find.byType(Material))
+            .first);
+
+    // The sliding pill behind the active item, or null while it is hidden.
+    Rect? activePill(WidgetTester tester, Type bar) {
+      final pill = find.descendant(
+          of: find.byType(bar),
+          matching: find.byWidgetPredicate(
+              (w) => w is DecoratedBox && w.decoration is ShapeDecoration));
+      final decoration =
+          tester.widget<DecoratedBox>(pill).decoration as ShapeDecoration;
+      expect(decoration.color, AppColors.navActive);
+      final fade = tester.widget<AnimatedOpacity>(find
+          .ancestor(of: pill, matching: find.byType(AnimatedOpacity))
+          .first);
+      return fade.opacity == 0 ? null : tester.getRect(pill);
+    }
 
     Color labelColor(WidgetTester tester, Type bar, String label) => tester
         .widget<Text>(
@@ -196,12 +245,11 @@ void main() {
       await tester.tap(growerTool('My gardens'));
       await tester.pumpAndSettle();
 
-      expect(
-          pillFill(tester, GrowerToolsBar, 'My gardens'), AppColors.navActive);
+      expect(activePill(tester, GrowerToolsBar),
+          itemPill(tester, GrowerToolsBar, 'My gardens'));
       expect(
           labelColor(tester, GrowerToolsBar, 'My gardens'), AppColors.forest);
-      expect(
-          pillFill(tester, GrowerToolsBar, 'Plant care'), Colors.transparent);
+      expect(pill(tester, GrowerToolsBar, 'Plant care'), isNot(grey()));
       expect(labelColor(tester, GrowerToolsBar, 'Plant care'), AppColors.muted);
     });
 
@@ -232,39 +280,119 @@ void main() {
       await tester.pumpWidget(shell());
 
       // On Home itself no grower tool is active.
-      for (final tool in ['My gardens', 'Plant journal', 'Plant care']) {
-        expect(pillFill(tester, GrowerToolsBar, tool), Colors.transparent);
-      }
-      expect(pillFill(tester, MainNavBar, 'Home'), AppColors.navActive);
+      expect(activePill(tester, GrowerToolsBar), isNull);
+      expect(
+          activePill(tester, MainNavBar), itemPill(tester, MainNavBar, 'Home'));
 
       for (final tool in ['My gardens', 'Plant journal', 'Plant care']) {
         await tester.tap(growerTool(tool));
         await tester.pumpAndSettle();
-        expect(pillFill(tester, MainNavBar, 'Home'), AppColors.navActive,
+        expect(activePill(tester, MainNavBar),
+            itemPill(tester, MainNavBar, 'Home'),
             reason: tool);
-        expect(pillFill(tester, GrowerToolsBar, tool), AppColors.navActive);
+        expect(activePill(tester, GrowerToolsBar),
+            itemPill(tester, GrowerToolsBar, tool),
+            reason: tool);
       }
 
       await tester.tap(mainTab('Market'));
       await tester.pumpAndSettle();
-      expect(pillFill(tester, MainNavBar, 'Home'), Colors.transparent);
-      expect(pillFill(tester, MainNavBar, 'Market'), AppColors.navActive);
+      expect(activePill(tester, MainNavBar),
+          itemPill(tester, MainNavBar, 'Market'));
     });
 
-    testWidgets('a pressed item gets the pale pressed fill', (tester) async {
+    testWidgets('the pill slides to the tapped tab', (tester) async {
       await tester.pumpWidget(shell());
-      final gesture = await tester
+      final home = itemPill(tester, MainNavBar, 'Home');
+      final market = itemPill(tester, MainNavBar, 'Market');
+
+      await tester.tap(mainTab('Market'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final moving = activePill(tester, MainNavBar)!;
+      expect(moving.left, greaterThan(home.left));
+      expect(moving.left, lessThan(market.left));
+
+      await tester.pumpAndSettle();
+      expect(activePill(tester, MainNavBar), market);
+    });
+
+    testWidgets('the pill also slides between grower tools', (tester) async {
+      await tester.pumpWidget(shell());
+      await tester.tap(growerTool('My gardens'));
+      await tester.pumpAndSettle();
+      final gardens = itemPill(tester, GrowerToolsBar, 'My gardens');
+      final care = itemPill(tester, GrowerToolsBar, 'Plant care');
+
+      await tester.tap(growerTool('Plant care'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final moving = activePill(tester, GrowerToolsBar)!;
+      expect(moving.left, greaterThan(gardens.left));
+      expect(moving.left, lessThan(care.left));
+      await tester.pumpAndSettle();
+      expect(activePill(tester, GrowerToolsBar), care);
+    });
+
+    testWidgets('the first grower tool pill appears in place', (tester) async {
+      await tester.pumpWidget(shell());
+      await tester.tap(growerTool('Plant care'));
+      await tester.pump();
+      await tester.pump();
+      expect(activePill(tester, GrowerToolsBar)!.left,
+          itemPill(tester, GrowerToolsBar, 'Plant care').left);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('with animations off the pill moves at once', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+          theme: appTheme(),
+          builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!),
+          home: AppShell(isGrower: true, marketApi: fakeMarketApi())));
+      await tester.tap(mainTab('Forum'));
+      await tester.pump();
+      await tester.pump();
+      expect(activePill(tester, MainNavBar),
+          itemPill(tester, MainNavBar, 'Forum'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('pressing or hovering an item shows no grey flash',
+        (tester) async {
+      await tester.pumpWidget(shell());
+      const muted = AppColors.muted;
+      final center = tester.getCenter(item(MainNavBar, 'Forum'));
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: center);
+      // Long enough for any fill to fade in fully.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(pill(tester, MainNavBar, 'Forum'), isNot(grey()));
+      expect(labelColor(tester, MainNavBar, 'Forum'), muted);
+      await mouse.removePointer();
+
+      final finger = await tester
           .startGesture(tester.getCenter(item(GrowerToolsBar, 'Plant care')));
       await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(pill(tester, GrowerToolsBar, 'Plant care'), isNot(grey()));
+      expect(labelColor(tester, GrowerToolsBar, 'Plant care'), muted);
 
-      expect(
-          pillFill(tester, GrowerToolsBar, 'Plant care'), AppColors.navPressed);
-      expect(
-          labelColor(tester, GrowerToolsBar, 'Plant care'), AppColors.forest);
-
-      await gesture.up();
+      await finger.up();
       await tester.pumpAndSettle();
       expect(find.byType(CarePage), findsOneWidget);
+    });
+
+    testWidgets('keyboard focus still shows on an item', (tester) async {
+      await tester.pumpWidget(shell());
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      Focus.of(tester.element(growerTool('Plant care'))).requestFocus();
+      await tester.pumpAndSettle();
+      expect(pill(tester, GrowerToolsBar, 'Plant care'), grey());
+      expect(pill(tester, GrowerToolsBar, 'My gardens'), isNot(grey()));
     });
 
     testWidgets('items are as wide as their label when they fit',
@@ -328,7 +456,7 @@ void main() {
       await tester.pumpWidget(shell());
     }
 
-    testWidgets('Home scrolls behind the bars and its end clears the fade',
+    testWidgets('Home scrolls behind the bars and its end clears them',
         (tester) async {
       await phone(tester);
       expect(tester.getBottomLeft(find.byType(ListView)).dy, 667);
@@ -337,79 +465,203 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
+      // Where the grower bar sits when shown.
+      final toolsTop = tester.getTopLeft(find.byType(MainNavBar)).dy -
+          8 -
+          AppNavbar.toolsHeight;
       final lastTile = find.byType(HomeTile).last;
-      final fadeTop = tester.getTopLeft(find.byType(GrowerToolsBar)).dy -
-          BottomBars.fadeHeight;
-      expect(tester.getBottomLeft(lastTile).dy, lessThanOrEqualTo(fadeTop));
+      expect(tester.getBottomLeft(lastTile).dy, lessThanOrEqualTo(toolsTop));
     });
 
-    testWidgets('the fade lets taps through to the page', (tester) async {
+    testWidgets('both bars let the page show through, the grower bar more',
+        (tester) async {
+      await phone(tester);
+      Color fill(Type bar) => (tester
+              .widget<Container>(find
+                  .descendant(
+                      of: find.byType(bar), matching: find.byType(Container))
+                  .first)
+              .decoration! as BoxDecoration)
+          .color!;
+      final page = appTheme().colorScheme.surfaceContainerLowest;
+      expect(fill(MainNavBar), page.withAlpha(217));
+      expect(fill(GrowerToolsBar), page.withAlpha(191));
+    });
+
+    testWidgets('the gap between the bars lets taps through to the page',
+        (tester) async {
       await phone(tester);
       final tile = find.byType(HomeTile).last;
-      final inFade = tester.getTopLeft(find.byType(GrowerToolsBar)).dy - 30;
-      expect(tester.getCenter(tile).dy, greaterThan(inFade));
+      final inGap = tester.getBottomLeft(find.byType(GrowerToolsBar)).dy + 4;
+      expect(tester.getCenter(tile).dy, greaterThan(inGap));
       final position =
           tester.state<ScrollableState>(find.byType(Scrollable)).position;
-      position.jumpTo(position.pixels + tester.getCenter(tile).dy - inFade);
+      position.jumpTo(position.pixels + tester.getCenter(tile).dy - inGap);
       await tester.pump();
 
-      final point = tester.getCenter(tile);
-      expect(point.dy, closeTo(inFade, 1));
+      final point = Offset(tester.getCenter(tile).dx, inGap);
+      expect(tester.getCenter(tile).dy, closeTo(inGap, 1));
       final hits = tester.hitTestOnBinding(point).path.map((e) => e.target);
       expect(hits, contains(tester.renderObject(tile)));
     });
 
-    bool toolsHidden(WidgetTester tester) {
-      Finder above(Type type) => find.ancestor(
-          of: find.byType(GrowerToolsBar), matching: find.byType(type));
-      final opacity = tester.widget<AnimatedOpacity>(above(AnimatedOpacity));
+    bool barHidden(WidgetTester tester, Type bar) {
+      Finder above(Type type) =>
+          find.ancestor(of: find.byType(bar), matching: find.byType(type));
+      final opacity =
+          tester.widget<AnimatedOpacity>(above(AnimatedOpacity).first);
       final ignore = tester.widget<IgnorePointer>(above(IgnorePointer).first);
       expect(ignore.ignoring, opacity.opacity == 0);
       return opacity.opacity == 0;
     }
 
-    double fadeTop(WidgetTester tester) {
-      final paint = tester.widget<CustomPaint>(find.byWidgetPredicate(
-          (w) => w is CustomPaint && w.painter is BottomFadePainter));
-      return (paint.painter! as BottomFadePainter).top;
-    }
-
-    testWidgets('scrolling hides the grower bar until the page stops',
+    testWidgets('scrolling down hides the grower bar until you scroll up',
         (tester) async {
       await phone(tester);
       final mainTop = tester.getTopLeft(find.byType(MainNavBar));
-      expect(toolsHidden(tester), isFalse);
+      expect(barHidden(tester, GrowerToolsBar), isFalse);
 
-      final gesture =
-          await tester.startGesture(tester.getCenter(find.byType(ListView)));
-      await gesture.moveBy(const Offset(0, -40));
-      await gesture.moveBy(const Offset(0, -40));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(toolsHidden(tester), isTrue);
-      expect(fadeTop(tester), AppNavbar.toolsHeight + 8);
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      expect(barHidden(tester, GrowerToolsBar), isTrue);
+      expect(barHidden(tester, MainNavBar), isFalse);
       expect(tester.getTopLeft(find.byType(MainNavBar)), mainTop);
 
-      await gesture.up();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(toolsHidden(tester), isTrue);
-
+      await tester.drag(find.byType(ListView), const Offset(0, 40));
       await tester.pumpAndSettle();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pumpAndSettle();
-      expect(toolsHidden(tester), isFalse);
-      expect(fadeTop(tester), 0);
+      expect(barHidden(tester, GrowerToolsBar), isFalse);
       expect(tester.getTopLeft(find.byType(MainNavBar)), mainTop);
     });
 
-    testWidgets('leaving the page while hidden leaves no timer behind',
+    testWidgets('only a scroll of more than a few pixels toggles the bar',
+        (tester) async {
+      await phone(tester);
+      final position =
+          tester.state<ScrollableState>(find.byType(Scrollable)).position;
+      Future<bool> scrollTo(double pixels) async {
+        position.jumpTo(pixels);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        return barHidden(tester, GrowerToolsBar);
+      }
+
+      expect(await scrollTo(8), isFalse);
+      expect(await scrollTo(100), isTrue);
+      expect(await scrollTo(92), isTrue);
+      expect(await scrollTo(80), isFalse);
+      expect(await scrollTo(90), isFalse);
+      expect(await scrollTo(200), isTrue);
+      expect(await scrollTo(0), isFalse);
+    });
+
+    testWidgets('without the grower bar, the main bar hides the same way',
+        (tester) async {
+      // Wide enough for Market's cards in the wide test font.
+      tester.view.physicalSize = const Size(800, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+          theme: appTheme(),
+          home: AppShell(isGrower: true, marketApi: catalogApi(20))));
+      await tester.tap(mainTab('Market'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GrowerToolsBar), findsNothing);
+      expect(barHidden(tester, MainNavBar), isFalse);
+
+      await tester.drag(find.byType(MarketScreen), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(barHidden(tester, MainNavBar), isTrue);
+
+      await tester.drag(find.byType(MarketScreen), const Offset(0, 40));
+      await tester.pumpAndSettle();
+      expect(barHidden(tester, MainNavBar), isFalse);
+    });
+
+    testWidgets('on an iPhone, bouncing past the end does not keep it hidden',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await phone(tester);
+      // One quick swipe that runs past the end of the page.
+      await tester.drag(find.byType(ListView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(barHidden(tester, GrowerToolsBar), isTrue);
+
+      await tester.timedDrag(find.byType(ListView), const Offset(0, 40),
+          const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(barHidden(tester, GrowerToolsBar), isFalse);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a mouse wheel and small trackpad steps work too',
+        (tester) async {
+      await phone(tester);
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      final at = tester.getCenter(find.byType(ListView));
+      await tester.sendEventToBinding(mouse.hover(at));
+      Future<void> wheel(double dy, {int times = 1}) async {
+        for (var i = 0; i < times; i++) {
+          await tester.sendEventToBinding(mouse.scroll(Offset(0, dy)));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await wheel(100);
+      expect(barHidden(tester, GrowerToolsBar), isTrue);
+      await wheel(-100);
+      expect(barHidden(tester, GrowerToolsBar), isFalse);
+      // A trackpad in a browser sends many steps of a few pixels.
+      await wheel(4, times: 10);
+      expect(barHidden(tester, GrowerToolsBar), isTrue);
+      await wheel(-4, times: 5);
+      expect(barHidden(tester, GrowerToolsBar), isFalse);
+    });
+
+    testWidgets('a page that becomes too short to scroll shows the bar',
         (tester) async {
       await phone(tester);
       await tester.drag(find.byType(ListView), const Offset(0, -200));
-      await tester.pump();
-      expect(toolsHidden(tester), isTrue);
-      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      expect(barHidden(tester, GrowerToolsBar), isTrue);
+
+      // The window grows until the whole page fits.
+      tester.view.physicalSize = const Size(375, 4000);
+      await tester.pumpAndSettle();
+      final position =
+          tester.state<ScrollableState>(find.byType(Scrollable)).position;
+      expect(position.maxScrollExtent, 0);
+      expect(barHidden(tester, GrowerToolsBar), isFalse);
+    });
+
+    testWidgets('opening another page shows the bars again', (tester) async {
+      await phone(tester);
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(barHidden(tester, GrowerToolsBar), isTrue);
+
+      await tester.tap(mainTab('Forum'));
+      await tester.pumpAndSettle();
+      expect(barHidden(tester, MainNavBar), isFalse);
+      await tester.tap(mainTab('Home'));
+      await tester.pumpAndSettle();
+      expect(barHidden(tester, GrowerToolsBar), isFalse);
+    });
+
+    testWidgets('with a screen reader the bars never hide', (tester) async {
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+          theme: appTheme(),
+          builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(accessibleNavigation: true),
+              child: child!),
+          home: AppShell(isGrower: true, marketApi: fakeMarketApi())));
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(barHidden(tester, GrowerToolsBar), isFalse);
     });
   });
 

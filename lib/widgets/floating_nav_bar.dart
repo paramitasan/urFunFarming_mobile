@@ -45,7 +45,9 @@ class FloatingNavBar extends StatelessWidget {
         horizontal: (slim ? AppNavbar.toolsInset : AppNavbar.inset) - _border,
       ),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
+        color: colors.surfaceContainerLowest.withAlpha(
+          slim ? AppNavbar.toolsBackgroundAlpha : AppNavbar.backgroundAlpha,
+        ),
         borderRadius: BorderRadius.circular(AppRadii.pill),
         border: Border.all(color: colors.outlineVariant, width: _border),
         boxShadow: AppShadows.navbar,
@@ -57,46 +59,68 @@ class FloatingNavBar extends StatelessWidget {
           builder: (context, constraints) {
             var scaler = MediaQuery.textScalerOf(context);
             var widths = _contentWidths(context, scaler);
-            final gaps = _gap * (entries.length - 1);
-            if (_needed(widths, beside + 2 * paddingX) + gaps <=
-                constraints.maxWidth) {
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (final entry in entries)
-                    NavBarItem(entry: entry, slim: slim),
-                ],
-              );
+            final count = entries.length;
+            final gaps = _gap * (count - 1);
+            final fits = _needed(widths, beside + 2 * paddingX) + gaps <=
+                constraints.maxWidth;
+            if (!fits) {
+              final room = constraints.maxWidth -
+                  gaps -
+                  count * (2 * _compactPaddingX + beside);
+              var labels = _needed(widths, 0);
+              // Every label shrinks alike so none is cut off. Letter spacing
+              // does not shrink, so one pass can fall short.
+              for (var pass = 0; pass < 3 && labels > room; pass++) {
+                scaler = TextScaler.linear(
+                  scaler.scale(100) / 100 * room / labels * 0.99,
+                );
+                widths = _contentWidths(context, scaler);
+                labels = _needed(widths, 0);
+              }
             }
-            final room = constraints.maxWidth -
-                gaps -
-                entries.length * (2 * _compactPaddingX + beside);
-            var labels = _needed(widths, 0);
-            // Every label shrinks alike so none is cut off. Letter spacing
-            // does not shrink, so one pass can fall short.
-            for (var pass = 0; pass < 3 && labels > room; pass++) {
-              scaler = TextScaler.linear(
-                scaler.scale(100) / 100 * room / labels * 0.99,
-              );
-              widths = _contentWidths(context, scaler);
-              labels = _needed(widths, 0);
+            final extra = beside + 2 * (fits ? paddingX : _compactPaddingX);
+            final needed = _needed(widths, extra);
+            // When the items fit, the spare room goes between them; else
+            // each item gets a share in line with its label.
+            final share = fits ? 1.0 : (constraints.maxWidth - gaps) / needed;
+            final gap = fits && count > 1
+                ? (constraints.maxWidth - needed) / (count - 1)
+                : _gap;
+            final itemWidths = [
+              for (final width in widths) (width + extra) * share
+            ];
+            final active = entries.indexWhere((entry) => entry.selected);
+            var start = 0.0;
+            for (var i = 0; i < active; i++) {
+              start += itemWidths[i] + gap;
             }
             return MediaQuery(
               data: MediaQuery.of(context).copyWith(textScaler: scaler),
-              child: Row(
+              child: Stack(
+                alignment: AlignmentDirectional.centerStart,
                 children: [
-                  for (final (i, entry) in entries.indexed) ...[
-                    if (i > 0) const SizedBox(width: _gap),
-                    Expanded(
-                      flex: ((widths[i] + beside + 2 * _compactPaddingX) * 100)
-                          .round(),
-                      child: NavBarItem(
-                        entry: entry,
-                        compact: true,
-                        slim: slim,
-                      ),
-                    ),
-                  ],
+                  _ActivePill(
+                    start: active < 0 ? null : start,
+                    width: active < 0 ? 0 : itemWidths[active],
+                    height:
+                        slim ? AppNavbar.toolsPillHeight : AppNavbar.pillHeight,
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final (i, entry) in entries.indexed) ...[
+                        if (i > 0) SizedBox(width: gap),
+                        SizedBox(
+                          width: itemWidths[i],
+                          child: NavBarItem(
+                            entry: entry,
+                            compact: !fits,
+                            slim: slim,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
               ),
             );
@@ -144,8 +168,76 @@ class FloatingNavBar extends StatelessWidget {
   }
 }
 
-/// Figma: Bottom nav / Item and Bottom nav / Tool (Default, Hover, Active).
-class NavBarItem extends StatefulWidget {
+/// The pale pill behind the active item. It slides when another item
+/// becomes active.
+class _ActivePill extends StatefulWidget {
+  const _ActivePill({
+    required this.start,
+    required this.width,
+    required this.height,
+  });
+
+  /// Null while no item is active.
+  final double? start;
+  final double width;
+  final double height;
+
+  static const _slide = Duration(milliseconds: 280);
+  static const _fade = Duration(milliseconds: 150);
+
+  @override
+  State<_ActivePill> createState() => _ActivePillState();
+}
+
+class _ActivePillState extends State<_ActivePill> {
+  late double _start = widget.start ?? 0;
+  late double _width = widget.width;
+  // Shown in place, not slid, when nothing was active before.
+  bool _jump = true;
+
+  @override
+  void didUpdateWidget(_ActivePill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final start = widget.start;
+    if (start != null) {
+      _jump = oldWidget.start == null;
+      _start = start;
+      _width = widget.width;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = _jump || MediaQuery.disableAnimationsOf(context);
+    return AnimatedPositionedDirectional(
+      duration: still ? Duration.zero : _ActivePill._slide,
+      curve: Curves.easeOutCubic,
+      start: _start,
+      width: _width,
+      top: 0,
+      bottom: 0,
+      child: AnimatedOpacity(
+        opacity: widget.start == null ? 0 : 1,
+        duration: still ? Duration.zero : _ActivePill._fade,
+        child: Center(
+          child: SizedBox(
+            height: widget.height,
+            width: double.infinity,
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                shape: const StadiumBorder(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Figma: Bottom nav / Item and Bottom nav / Tool (Default, Active).
+class NavBarItem extends StatelessWidget {
   const NavBarItem({
     super.key,
     required this.entry,
@@ -162,30 +254,12 @@ class NavBarItem extends StatefulWidget {
   static const slimGap = 6.0;
 
   @override
-  State<NavBarItem> createState() => _NavBarItemState();
-}
-
-class _NavBarItemState extends State<NavBarItem> {
-  bool _hovered = false;
-  bool _pressed = false;
-  bool _focused = false;
-
-  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final entry = widget.entry;
     final selected = entry.selected;
-    final highlighted = _hovered || _pressed || _focused;
-    final fill = selected
-        ? colors.secondaryContainer
-        : highlighted
-            ? AppColors.navPressed
-            : Colors.transparent;
-    final foreground =
-        selected || highlighted ? colors.onSurface : colors.onSurfaceVariant;
+    final foreground = selected ? colors.onSurface : colors.onSurfaceVariant;
     final label = selected ? AppText.navLabelActive : AppText.navLabelInactive;
 
-    final slim = widget.slim;
     final text = Text(
       entry.label,
       maxLines: 1,
@@ -196,22 +270,24 @@ class _NavBarItemState extends State<NavBarItem> {
       selected: selected,
       button: true,
       child: Material(
-        color: fill,
+        type: MaterialType.transparency,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: entry.onTap,
-          onHover: (value) => setState(() => _hovered = value),
-          onHighlightChanged: (value) => setState(() => _pressed = value),
-          onFocusChange: (value) => setState(() => _focused = value),
-          // Hover and press show as the pill fill, not an ink ripple.
+          // Only the sliding pill shows a tap; keyboard focus still gets a
+          // fill so it can be seen.
           splashFactory: NoSplash.splashFactory,
-          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+          overlayColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.focused)
+                ? AppColors.navPressed
+                : Colors.transparent,
+          ),
           child: SizedBox(
             height: slim ? AppNavbar.toolsPillHeight : AppNavbar.pillHeight,
             child: Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: widget.compact
+                horizontal: compact
                     ? FloatingNavBar._compactPaddingX
                     : slim
                         ? AppNavbar.toolsPillPaddingX
