@@ -142,6 +142,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 label: const Text('Post a harvest'))
             : null,
         body: SafeArea(
+            bottom: false,
             child: Center(
                 child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 800),
@@ -153,7 +154,8 @@ class _MarketScreenState extends State<MarketScreen> {
                           } on MarketFailure {/* shown in the body */}
                         },
                         child: ListView(
-                            padding: const EdgeInsets.fromLTRB(16, 6, 16, 100),
+                            padding: EdgeInsets.fromLTRB(16, 6, 16,
+                                100 + MediaQuery.paddingOf(context).bottom),
                             physics: const AlwaysScrollableScrollPhysics(),
                             children: [
                               Container(

@@ -14,7 +14,7 @@ import 'package:urfunfarming_mobile/widgets/main_nav_bar.dart';
 
 void main() {
   testWidgets(
-      'the Market tab opens the marketplace with one app bar, above the bars, '
+      'the Market tab opens the marketplace with one app bar, behind the bars, '
       'and Home leaves it', (tester) async {
     final paths = <String>[];
     final api =
@@ -40,7 +40,14 @@ void main() {
         .descendant(
             of: find.byType(MarketScreen), matching: find.byType(ListView))
         .first;
-    expect(tester.getBottomLeft(list).dy,
+    expect(tester.getBottomLeft(list).dy, 600);
+    final position = tester
+        .state<ScrollableState>(
+            find.descendant(of: list, matching: find.byType(Scrollable)).first)
+        .position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump();
+    expect(tester.getBottomLeft(find.textContaining('No harvests found')).dy,
         lessThanOrEqualTo(tester.getTopLeft(find.byType(MainNavBar)).dy));
 
     await tester.tap(tab('Home'));
