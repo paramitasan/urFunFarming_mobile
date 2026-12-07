@@ -16,6 +16,7 @@ import 'package:urfunfarming_mobile/screens/home.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/bottom_bars.dart';
 import 'package:urfunfarming_mobile/widgets/profile_menu.dart';
+import 'package:urfunfarming_mobile/widgets/visitor_notice.dart';
 
 /// Every page the shell can show. The first four are main-bar tabs; the
 /// last three are grower tools.
@@ -204,6 +205,26 @@ class _AppShellState extends State<AppShell> {
     };
   }
 
+  // A visitor gets the view-only chip above every page except Home and the
+  // marketplace, which has its own sign-in.
+  Widget _body() {
+    final page = KeyedSubtree(key: ValueKey(_current), child: _page());
+    final chip = _visitor &&
+        _current != AppDestination.home &&
+        _current != AppDestination.market;
+    if (!chip) return page;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: VisitorNotice(),
+        ),
+        Expanded(child: page),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -237,7 +258,7 @@ class _AppShellState extends State<AppShell> {
         onNotification: _onMetrics,
         child: NotificationListener<ScrollNotification>(
           onNotification: _onScroll,
-          child: KeyedSubtree(key: ValueKey(_current), child: _page()),
+          child: _body(),
         ),
       ),
       bottomNavigationBar: BottomBars(

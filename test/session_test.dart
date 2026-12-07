@@ -12,6 +12,7 @@ import 'package:urfunfarming_mobile/screens/home.dart';
 import 'package:urfunfarming_mobile/widgets/grower_tools_bar.dart';
 import 'package:urfunfarming_mobile/widgets/main_nav_bar.dart';
 import 'package:urfunfarming_mobile/widgets/profile_menu.dart';
+import 'package:urfunfarming_mobile/widgets/visitor_notice.dart';
 
 http.Response reply(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status,
@@ -193,5 +194,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(logIn, findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a visitor sees the view-only chip outside Home and Market',
+      (tester) async {
+    await tester.pumpWidget(MyApp(marketApi: FakeServer().api()));
+    await tester.pumpAndSettle();
+    Future<void> open(String label) async {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byType(VisitorNotice), findsNothing, reason: 'Home');
+    for (final page in [
+      'My gardens',
+      'Plant journal',
+      'Plant care',
+      'Forum',
+      'Explore',
+    ]) {
+      if (page == 'Forum') await open('Home');
+      await open(page);
+      expect(find.text('Browsing as a visitor · view only'), findsOneWidget,
+          reason: page);
+    }
+    await open('Market');
+    expect(find.byType(VisitorNotice), findsNothing, reason: 'Market');
+  });
+
+  testWidgets('a logged-in user never sees the chip', (tester) async {
+    await tester.pumpWidget(MyApp(
+        marketApi: FakeServer()
+            .api(session: const MarketSession('tok', 'Ayu Lestari', true))));
+    await tester.pumpAndSettle();
+    for (final page in ['Plant care', 'Forum', 'Explore']) {
+      await tester.tap(find.text(page).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(VisitorNotice), findsNothing, reason: page);
+    }
   });
 }
