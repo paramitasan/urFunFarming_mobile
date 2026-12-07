@@ -10,6 +10,8 @@ import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_alert.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
+import 'package:urfunfarming_mobile/widgets/app_field.dart';
+import 'package:urfunfarming_mobile/widgets/role_card.dart';
 
 const session = MarketSession('tok', 'Muhamad Idris', true);
 
@@ -30,13 +32,30 @@ const idris = {
 };
 
 Future<void> pumpProfile(WidgetTester tester, MarketApi api) async {
-  tester.view.physicalSize = const Size(390, 1600);
+  tester.view.physicalSize = const Size(390, 2600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester
       .pumpWidget(MaterialApp(theme: appTheme(), home: ProfilePage(api: api)));
   await tester.pumpAndSettle();
 }
+
+Finder field(String label) => find.descendant(
+    of: find.widgetWithText(AppField, label), matching: find.byType(TextField));
+
+String textOf(WidgetTester tester, String label) =>
+    tester.widget<TextField>(field(label)).controller!.text;
+
+bool ticked(WidgetTester tester, String title) =>
+    tester.widget<RoleCard>(find.widgetWithText(RoleCard, title)).selected;
+
+Future<void> save(WidgetTester tester) async {
+  await tester.tap(find.widgetWithText(AppButton, 'Save changes'));
+  await tester.pumpAndSettle();
+}
+
+const roleError = 'Pick at least one role: growing, buying, or both.';
+const checkFields = 'Some fields need another look.';
 
 void main() {
   testWidgets('the card shows the name, username and roles from me',
@@ -46,7 +65,10 @@ void main() {
 
     expect(find.text('Your profile'), findsOneWidget);
     expect(find.text('MI'), findsOneWidget);
-    expect(find.text('Muhamad Idris'), findsOneWidget);
+    // The card's name; the form's field holds it too.
+    expect(
+        find.byWidgetPredicate((w) => w is Text && w.data == 'Muhamad Idris'),
+        findsOneWidget);
     expect(find.text('@idris_k'), findsOneWidget);
     expect(find.text('Grower'), findsOneWidget);
     expect(find.text('Buyer'), findsOneWidget);
@@ -111,5 +133,112 @@ void main() {
         MaterialApp(theme: appTheme(), home: ProfilePage(api: meApi(idris))));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  group('the form', () {
+    testWidgets('starts with what me gives and nothing made up',
+        (tester) async {
+      await pumpProfile(tester, meApi({...idris, 'is_buyer': false}));
+
+      expect(textOf(tester, 'Display name'), 'Muhamad Idris');
+      expect(textOf(tester, 'Username'), 'idris_k');
+      expect(tester.widget<TextField>(field('Username')).enabled, isFalse);
+      for (final label in [
+        'Bio',
+        'Area',
+        'City',
+        'WhatsApp or phone',
+        'Email',
+      ]) {
+        expect(textOf(tester, label), isEmpty, reason: label);
+      }
+      expect(ticked(tester, 'I grow food'), isTrue);
+      expect(ticked(tester, 'I buy local produce'), isFalse);
+      expect(find.text('Pick one or both.'), findsOneWidget);
+    });
+
+    testWidgets('unticking both roles shows the role error', (tester) async {
+      final seen = <http.Request>[];
+      await pumpProfile(tester, meApi(idris, seen: seen));
+      await tester.tap(find.widgetWithText(RoleCard, 'I grow food'));
+      await tester.tap(find.widgetWithText(RoleCard, 'I buy local produce'));
+      await tester.pump();
+      await save(tester);
+
+      expect(find.text(roleError), findsOneWidget);
+      expect(find.text('Pick one or both.'), findsNothing);
+      expect(find.widgetWithText(AppAlert, checkFields), findsOneWidget);
+      expect(seen, hasLength(1)); // Only the first me.
+    });
+
+    testWidgets('a bad email is marked; an empty one is fine', (tester) async {
+      await pumpProfile(tester, meApi(idris));
+      await tester.enterText(field('Email'), 'idris@example');
+      await save(tester);
+      expect(find.text('Enter a valid email address.'), findsOneWidget);
+      expect(find.widgetWithText(AppAlert, checkFields), findsOneWidget);
+
+      await tester.enterText(field('Email'), '');
+      await save(tester);
+      expect(find.text('Enter a valid email address.'), findsNothing);
+      expect(find.widgetWithText(AppAlert, checkFields), findsNothing);
+    });
+
+    testWidgets('Save says saving is not available yet', (tester) async {
+      final seen = <http.Request>[];
+      await pumpProfile(tester, meApi(idris, seen: seen));
+      await tester.enterText(field('Bio'), 'Tomatoes on a balcony.');
+      await tester.enterText(field('Email'), 'idris@example.com');
+      await save(tester);
+
+      expect(
+          find.widgetWithText(
+              AppAlert, 'Saving your profile is not available yet.'),
+          findsOneWidget);
+      expect(tester.widget<AppAlert>(find.byType(AppAlert)).error, isTrue);
+      // What was typed stays, and no endpoint is guessed.
+      expect(textOf(tester, 'Bio'), 'Tomatoes on a balcony.');
+      expect(seen, hasLength(1));
+    });
+
+    testWidgets('Cancel puts back what was loaded', (tester) async {
+      await pumpProfile(tester, meApi(idris));
+      await tester.enterText(field('Display name'), 'Someone else');
+      await tester.enterText(field('Email'), 'nope');
+      await tester.tap(find.widgetWithText(RoleCard, 'I grow food'));
+      await tester.tap(find.widgetWithText(RoleCard, 'I buy local produce'));
+      await save(tester);
+      expect(find.byType(AppAlert), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(textOf(tester, 'Display name'), 'Muhamad Idris');
+      expect(textOf(tester, 'Email'), isEmpty);
+      expect(ticked(tester, 'I grow food'), isTrue);
+      expect(ticked(tester, 'I buy local produce'), isTrue);
+      expect(find.byType(AppAlert), findsNothing);
+      expect(find.text(roleError), findsNothing);
+    });
+
+    testWidgets('the alert is scrolled into view on a phone', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+          MaterialApp(theme: appTheme(), home: ProfilePage(api: meApi(idris))));
+      await tester.pumpAndSettle();
+      final saveButton = find.widgetWithText(AppButton, 'Save changes');
+      await tester.scrollUntilVisible(saveButton, 300,
+          scrollable: find
+              .byWidgetPredicate((w) =>
+                  w is Scrollable && w.axisDirection == AxisDirection.down)
+              .first);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      final alert = tester.getRect(find.byType(AppAlert));
+      expect(alert.top, greaterThanOrEqualTo(0));
+      expect(alert.bottom, lessThanOrEqualTo(844));
+    });
   });
 }

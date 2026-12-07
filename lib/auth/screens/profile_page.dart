@@ -6,9 +6,11 @@ import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_alert.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
+import 'package:urfunfarming_mobile/widgets/app_field.dart';
 import 'package:urfunfarming_mobile/widgets/back_top_bar.dart';
 import 'package:urfunfarming_mobile/widgets/form_section.dart';
 import 'package:urfunfarming_mobile/widgets/profile_menu.dart';
+import 'package:urfunfarming_mobile/widgets/role_card.dart';
 
 /// The logged-in user's profile, opened from the avatar menu. Loads what
 /// GET /api/auth/me/ gives; the rest of the form starts empty.
@@ -24,8 +26,31 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   late final _auth = AuthApi(widget.api);
+  final _scroll = ScrollController();
   AuthUser? _user;
   String? _loadError;
+
+  // The form. Only the name and roles come from the server; the API has
+  // no bio, area, city, phone or email yet, so those start empty.
+  final _displayName = TextEditingController();
+  final _username = TextEditingController();
+  final _bio = TextEditingController();
+  final _area = TextEditingController();
+  final _city = TextEditingController();
+  final _phone = TextEditingController();
+  final _email = TextEditingController();
+  bool _grower = false;
+  bool _buyer = false;
+  bool _saving = false;
+  Map<String, String> _errors = {};
+
+  // The alert above the summary card, after Save.
+  ({String message, bool error})? _alert;
+
+  // The website's wording (accounts/forms.py and Django's EmailValidator).
+  static const _roleError = 'Pick at least one role: growing, buying, or both.';
+  static const _emailError = 'Enter a valid email address.';
+  static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
   @override
   void initState() {
@@ -33,13 +58,103 @@ class _ProfilePageState extends State<ProfilePage> {
     _load();
   }
 
+  @override
+  void dispose() {
+    for (final c in [
+      _displayName,
+      _username,
+      _bio,
+      _area,
+      _city,
+      _phone,
+      _email,
+    ]) {
+      c.dispose();
+    }
+    _scroll.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() => _loadError = null);
     try {
       final user = await _auth.me();
-      if (mounted) setState(() => _user = user);
+      if (!mounted) return;
+      setState(() {
+        _user = user;
+        _reset(user);
+      });
     } on MarketFailure catch (e) {
       if (mounted) setState(() => _loadError = e.message);
+    }
+  }
+
+  // Back to what was loaded, as the website's Cancel link does.
+  void _reset(AuthUser user) {
+    _displayName.text = user.displayName;
+    _username.text = user.username;
+    for (final c in [_bio, _area, _city, _phone, _email]) {
+      c.clear();
+    }
+    _grower = user.isGrower;
+    _buyer = user.isBuyer;
+    _errors = {};
+    _alert = null;
+  }
+
+  void _cancel() {
+    final user = _user;
+    if (user == null || _saving) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _reset(user));
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    final email = _email.text.trim();
+    final errors = {
+      if (!_grower && !_buyer) 'roles': _roleError,
+      if (email.isNotEmpty && !_emailPattern.hasMatch(email))
+        'email': _emailError,
+    };
+    if (errors.isNotEmpty) {
+      _showAlert('Some fields need another look.', error: true, errors: errors);
+      return;
+    }
+    setState(() {
+      _errors = {};
+      _saving = true;
+    });
+    try {
+      await _auth.saveProfile(
+        displayName: _displayName.text.trim(),
+        bio: _bio.text.trim(),
+        area: _area.text.trim(),
+        city: _city.text.trim(),
+        phone: _phone.text.trim(),
+        email: email,
+        isGrower: _grower,
+        isBuyer: _buyer,
+      );
+      _showAlert('Profile saved. Neighbors will see the changes right away.');
+    } on MarketFailure catch (e) {
+      _showAlert(e.message, error: true);
+    }
+  }
+
+  // Shows the alert at the top and scrolls up to it.
+  void _showAlert(String message,
+      {bool error = false, Map<String, String> errors = const {}}) {
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _errors = errors;
+      _alert = (message: message, error: error);
+    });
+    if (_scroll.hasClients) {
+      _scroll.animateTo(0,
+          duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
     }
   }
 
@@ -55,9 +170,11 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final user = _user;
     final error = _loadError;
+    final alert = _alert;
     return Scaffold(
       appBar: const BackTopBar(),
       body: ListView(
+        controller: _scroll,
         padding: EdgeInsets.fromLTRB(
           20,
           8,
@@ -71,9 +188,15 @@ class _ProfilePageState extends State<ProfilePage> {
                 'secure.',
           ),
           const SizedBox(height: 20),
-          if (user != null)
-            _SummaryCard(user: user, onViewPublic: _viewPublicProfile)
-          else if (error != null) ...[
+          if (user != null) ...[
+            if (alert != null) ...[
+              AppAlert(alert.message, error: alert.error),
+              const SizedBox(height: 20),
+            ],
+            _SummaryCard(user: user, onViewPublic: _viewPublicProfile),
+            const SizedBox(height: 20),
+            ..._detailsForm(),
+          ] else if (error != null) ...[
             AppAlert(error, error: true),
             const SizedBox(height: 14),
             AppButton(
@@ -90,6 +213,125 @@ class _ProfilePageState extends State<ProfilePage> {
         ],
       ),
     );
+  }
+
+  // Figma: Profile details, Contact and the Save / Cancel actions.
+  List<Widget> _detailsForm() {
+    final colors = Theme.of(context).colorScheme;
+    final roleError = _errors['roles'];
+    return [
+      FormSection(
+        title: 'Profile details',
+        subtitle: 'Shown on your profile, your listings and your forum posts.',
+        children: [
+          AppField(
+            label: 'Display name',
+            controller: _displayName,
+            autofillHints: const [AutofillHints.name],
+            textInputAction: TextInputAction.next,
+          ),
+          AppField(
+            label: 'Username',
+            controller: _username,
+            enabled: false,
+            helper: 'Used in your profile link. Can’t be changed.',
+          ),
+          AppField(
+            label: 'Bio',
+            controller: _bio,
+            hint: 'What you grow, where, and what you like to swap',
+            multiline: true,
+          ),
+          AppField(
+            label: 'Area',
+            controller: _area,
+            helper: 'Shown as an area, never your exact address.',
+            textInputAction: TextInputAction.next,
+          ),
+          AppField(
+            label: 'City',
+            controller: _city,
+            autofillHints: const [AutofillHints.addressCity],
+            textInputAction: TextInputAction.next,
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'How you use UrFunFarming',
+                style: AppText.labelSmall.copyWith(color: colors.onSurface),
+              ),
+              const SizedBox(height: 8),
+              RoleCard(
+                title: 'I grow food',
+                description: 'Gardens, a journal, care planning and harvest '
+                    'listings.',
+                selected: _grower,
+                onChanged: (value) => setState(() => _grower = value),
+              ),
+              const SizedBox(height: 8),
+              RoleCard(
+                title: 'I buy local produce',
+                description: 'Browse listings and contact growers for pickup.',
+                selected: _buyer,
+                onChanged: (value) => setState(() => _buyer = value),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                roleError ?? 'Pick one or both.',
+                style: AppText.caption.copyWith(
+                  color: roleError == null
+                      ? colors.onSurfaceVariant
+                      : colors.error,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      FormSection(
+        title: 'Contact',
+        subtitle: 'Only signed-in members can see these, so buyers can '
+            'arrange pickup with you.',
+        children: [
+          AppField(
+            label: 'WhatsApp or phone',
+            controller: _phone,
+            hint: '+62 812 3456 7890',
+            keyboardType: TextInputType.phone,
+            autofillHints: const [AutofillHints.telephoneNumber],
+            textInputAction: TextInputAction.next,
+          ),
+          AppField(
+            label: 'Email',
+            controller: _email,
+            hint: 'you@example.com',
+            error: _errors['email'],
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            textInputAction: TextInputAction.done,
+          ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      AppButton(
+        label: _saving ? 'Saving…' : 'Save changes',
+        onPressed: _saving ? null : _save,
+        expand: true,
+      ),
+      const SizedBox(height: 4),
+      TextButton(
+        onPressed: _saving ? null : _cancel,
+        style: TextButton.styleFrom(
+          foregroundColor: colors.onSurfaceVariant,
+          minimumSize: const Size(0, 44),
+          textStyle:
+              Theme.of(context).textTheme.labelLarge!.merge(AppText.button),
+        ),
+        child: const Text('Cancel'),
+      ),
+    ];
   }
 }
 
