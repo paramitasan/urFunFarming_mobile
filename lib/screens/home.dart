@@ -5,6 +5,7 @@ import 'package:urfunfarming_mobile/part_of_day.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/home_tile.dart';
+import 'package:urfunfarming_mobile/widgets/sky_scene.dart';
 
 const _growingTools = [
   HomeTileItem(
@@ -169,8 +170,7 @@ class _TileSection extends StatelessWidget {
   }
 }
 
-/// Figma: Parts / Home / Greeting card, without the skyline illustration.
-// TODO: add the sun, cloud and skyline illustration from Figma.
+/// Figma: Home / Greeting card, with the sky for the time of day.
 class _GreetingCard extends StatelessWidget {
   const _GreetingCard({
     required this.period,
@@ -186,28 +186,43 @@ class _GreetingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final headline = AppText.h2.copyWith(color: colors.onSurface);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: colors.outlineVariant),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [AppColors.skyDawn, colors.surface],
+    final radius = BorderRadius.circular(AppRadii.lg);
+    return LayoutBuilder(
+      builder: (context, box) => Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(borderRadius: radius),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(color: colors.outlineVariant),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(period.greeting, style: headline),
-          Text('$name.', style: headline),
-          const SizedBox(height: 6),
-          Text(
-            meta,
-            style: AppText.caption.copyWith(color: colors.onSurfaceVariant),
-          ),
-        ],
+        child: Stack(
+          children: [
+            Positioned.fill(child: SkyScene(period: period)),
+            // The text ends 32 px into the skyline, above the buildings.
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                21,
+                19,
+                89,
+                SkyScene.skylineHeight(box.maxWidth) - 32,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(period.greeting, style: headline),
+                  Text('$name.', style: headline),
+                  const SizedBox(height: 8),
+                  Text(
+                    meta,
+                    style: AppText.caption.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

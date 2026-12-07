@@ -14,6 +14,9 @@ class SkyScene extends StatelessWidget {
   static const skylineDay = 'assets/images/skyline_day.svg';
   static const skylineNight = 'assets/images/skyline_night.svg';
 
+  /// The skyline keeps Figma's 350 x 112 shape at any width.
+  static double skylineHeight(double width) => width * 112 / 350;
+
   // Figma x/y/size of the stars on the 350 px wide card.
   static const _stars = [
     (46.0, 8.0, 2.0),
@@ -105,11 +108,13 @@ class SkyScene extends StatelessWidget {
               left: 0,
               right: 0,
               bottom: 0,
-              child: AspectRatio(
-                aspectRatio: 350 / 112,
-                child: SvgPicture.asset(
-                  night ? skylineNight : skylineDay,
-                  fit: BoxFit.fill,
+              child: LayoutBuilder(
+                builder: (context, box) => SizedBox(
+                  height: skylineHeight(box.maxWidth),
+                  child: SvgPicture.asset(
+                    night ? skylineNight : skylineDay,
+                    fit: BoxFit.fill,
+                  ),
                 ),
               ),
             ),
