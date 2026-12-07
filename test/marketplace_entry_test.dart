@@ -14,7 +14,7 @@ import 'package:urfunfarming_mobile/widgets/main_nav_bar.dart';
 
 void main() {
   testWidgets(
-      'the Market tab opens the marketplace with one app bar, above the bars, '
+      'the Market tab opens the marketplace with one app bar, behind the bars, '
       'and Home leaves it', (tester) async {
     final paths = <String>[];
     final api =
@@ -24,10 +24,13 @@ void main() {
           jsonEncode({'count': 0, 'page': 1, 'pages': 1, 'results': []}), 200,
           headers: {'content-type': 'application/json'});
     }));
-    await tester.pumpWidget(MaterialApp(
-        theme: appTheme(), home: AppShell(isGrower: true, marketApi: api)));
+    await tester.pumpWidget(
+        MaterialApp(theme: appTheme(), home: AppShell(marketApi: api)));
     Finder tab(String label) => find.descendant(
         of: find.byType(MainNavBar), matching: find.text(label));
+    await tester.pumpAndSettle();
+    expect(paths, ['/api/marketplace/listings/'], reason: 'Home listings');
+    paths.clear();
 
     await tester.tap(tab('Market'));
     await tester.pumpAndSettle();
@@ -35,13 +38,30 @@ void main() {
     expect(find.text('Search harvests'), findsOneWidget);
     expect(paths, ['/api/marketplace/listings/']);
     expect(find.byType(AppBar), findsOneWidget);
-    expect(tester.getBottomLeft(find.byType(MarketScreen)).dy,
-        lessThanOrEqualTo(tester.getTopLeft(find.byType(GrowerToolsBar)).dy));
+    expect(find.byType(GrowerToolsBar), findsNothing);
+    final list = find
+        .descendant(
+            of: find.byType(MarketScreen), matching: find.byType(ListView))
+        .first;
+    expect(tester.getBottomLeft(list).dy, 600);
+    final position = tester
+        .state<ScrollableState>(
+            find.descendant(of: list, matching: find.byType(Scrollable)).first)
+        .position;
+    final barTop = tester.getTopLeft(find.byType(MainNavBar)).dy;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump();
+    expect(tester.getBottomLeft(find.textContaining('No harvests found')).dy,
+        lessThanOrEqualTo(barTop));
 
+    // Scrolling down hid the bar; scrolling back up shows it.
+    position.jumpTo(0);
+    await tester.pumpAndSettle();
     await tester.tap(tab('Home'));
     await tester.pumpAndSettle();
     expect(find.byType(MarketScreen), findsNothing);
-    expect(find.text('Good morning,'), findsOneWidget);
+    // Back on Home, as a visitor.
+    expect(find.text('Around the neighborhood'), findsOneWidget);
     expect(find.byType(AppBar), findsOneWidget);
   });
 }

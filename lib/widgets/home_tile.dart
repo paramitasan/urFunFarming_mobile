@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
+import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
 /// Data for one home tile.
@@ -42,14 +43,14 @@ class HomeTile extends StatelessWidget {
     return Material(
       color: colors.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadii.md),
         side: BorderSide(color: colors.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -59,32 +60,23 @@ class HomeTile extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: item.color,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
                 ),
-                child: SvgIcon(item.icon, size: 20, color: colors.onSurface),
+                child: SvgIcon(item.icon, size: 22, color: colors.onSurface),
               ),
-              const Spacer(),
+              const SizedBox(height: 10),
               Text(
                 item.name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 17 / 13,
-                  fontWeight: FontWeight.w600,
-                  color: colors.onSurface,
-                ),
+                style: AppText.labelSmall.copyWith(color: colors.onSurface),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text(
                 item.description,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  height: 15 / 11,
-                  color: colors.onSurfaceVariant,
-                ),
+                style: AppText.caption.copyWith(color: colors.onSurfaceVariant),
               ),
             ],
           ),

@@ -1,7 +1,7 @@
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:urfunfarming_mobile/auth/screens/profile_page.dart';
+import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
 /// The round avatar in the app bar. Tapping it dims the screen and opens the
@@ -14,12 +14,20 @@ class ProfileMenuButton extends StatelessWidget {
     super.key,
     required this.userName,
     required this.roles,
+    required this.onProfile,
+    required this.onLogOut,
   });
 
   final String userName;
 
   /// e.g. "Grower and buyer".
   final String roles;
+
+  /// Called after the menu closes with "Profile".
+  final VoidCallback onProfile;
+
+  /// Called after the menu closes with "Log out".
+  final VoidCallback onLogOut;
 
   @override
   Widget build(BuildContext context) {
@@ -57,27 +65,24 @@ class ProfileMenuButton extends StatelessWidget {
 
     switch (choice) {
       case _MenuChoice.profile:
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const ProfilePage()),
-        );
+        onProfile();
       case _MenuChoice.logOut:
-        // TODO: call /api/auth/logout/ and clear the saved token once login
-        // exists.
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text('Log out is not available yet.')),
-          );
+        onLogOut();
       case null:
         break; // Closed with X, the dimmed area or Back.
     }
   }
 }
 
-/// "Muhamad Idris" -> "MI".
+/// Two letters for the avatar.
 String initialsOf(String name) {
-  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
-  return words.take(2).map((w) => w[0].toUpperCase()).join();
+  final words =
+      name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  // As the website: "Muhamad Idris" gives "MI", "Idris" gives "ID".
+  if (words.length == 1) {
+    return words.single.characters.take(2).toString().toUpperCase();
+  }
+  return words.take(2).map((w) => w.characters.first.toUpperCase()).join();
 }
 
 enum _MenuChoice { profile, logOut }
@@ -159,13 +164,7 @@ class _MenuCard extends StatelessWidget {
         color: colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: colors.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: colors.onSurface.withAlpha(56), // 22% opacity
-            offset: const Offset(0, 12),
-            blurRadius: 32,
-          ),
-        ],
+        boxShadow: AppShadows.menu,
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -191,23 +190,20 @@ class _MenuCard extends StatelessWidget {
                           userName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 20 / 14,
-                            fontWeight: FontWeight.w600,
-                            color: colors.onSurface,
-                          ),
+                          style:
+                              AppText.label.copyWith(color: colors.onSurface),
                         ),
-                        Text(
-                          roles,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 16 / 12,
-                            color: colors.onSurfaceVariant,
+                        if (roles.isNotEmpty)
+                          Text(
+                            roles,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 16 / 12,
+                              color: colors.onSurfaceVariant,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -251,7 +247,7 @@ class _MenuItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.md),
       onTap: onTap,
       child: SizedBox(
         height: 46,
@@ -263,12 +259,7 @@ class _MenuItem extends StatelessWidget {
               const SizedBox(width: 14),
               Text(
                 label,
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 22 / 15,
-                  fontWeight: FontWeight.w500,
-                  color: color,
-                ),
+                style: AppText.menuItem.copyWith(color: color),
               ),
             ],
           ),
@@ -292,11 +283,7 @@ class _Avatar extends StatelessWidget {
       backgroundColor: colors.primary,
       child: Text(
         initials,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: colors.onSurface,
-        ),
+        style: AppText.label.copyWith(color: colors.onPrimary),
       ),
     );
   }
