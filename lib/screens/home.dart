@@ -75,6 +75,7 @@ class HomePage extends StatelessWidget {
     this.roles = '',
     this.today,
     this.marketApi,
+    this.onSessionCheck,
   });
 
   /// Shows the growing tools.
@@ -97,6 +98,10 @@ class HomePage extends StatelessWidget {
 
   /// Loads the newest listings; without it the section is left out.
   final MarketApi? marketApi;
+
+  /// Called when a load or a page opened from here may have changed the
+  /// session, so the shell can catch up.
+  final VoidCallback? onSessionCheck;
 
   @override
   Widget build(BuildContext context) {
@@ -145,6 +150,7 @@ class HomePage extends StatelessWidget {
             api: api,
             gap: gap,
             onSeeAll: () => onOpen(AppDestination.market),
+            onSessionCheck: onSessionCheck,
           ),
         if (visitor) ...[
           SizedBox(height: gap),
@@ -235,11 +241,13 @@ class _FreshListings extends StatefulWidget {
     required this.api,
     required this.gap,
     required this.onSeeAll,
+    this.onSessionCheck,
   });
 
   final MarketApi api;
   final double gap;
   final VoidCallback onSeeAll;
+  final VoidCallback? onSessionCheck;
 
   static const shown = 6;
 
@@ -248,12 +256,26 @@ class _FreshListings extends StatefulWidget {
 }
 
 class _FreshListingsState extends State<_FreshListings> {
-  late final Future<MarketPage> _page = widget.api.catalog();
+  late final Future<MarketPage> _page;
 
-  void _open(Harvest listing) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+  @override
+  void initState() {
+    super.initState();
+    _page = widget.api.catalog();
+    // An expired token is dropped during the load.
+    _page.then((_) => _checkSession(), onError: (_) => _checkSession());
+  }
+
+  void _checkSession() {
+    if (mounted) widget.onSessionCheck?.call();
+  }
+
+  // The listing page has its own sign-in.
+  Future<void> _open(Harvest listing) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ListingDetail(widget.api, listing.id),
     ));
+    _checkSession();
   }
 
   @override

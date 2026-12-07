@@ -15,9 +15,12 @@ import 'package:urfunfarming_mobile/widgets/switch_link.dart';
 ///
 /// Built from the Figma parts; wording from the website's login page.
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, required this.api});
+  const LoginPage({super.key, required this.api, this.onLoggedIn});
 
   final MarketApi api;
+
+  /// Called once logged in, even if the page was closed before the reply.
+  final VoidCallback? onLoggedIn;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -51,6 +54,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _busy = true);
     try {
       await widget.api.login(_username.text, _password.text);
+      widget.onLoggedIn?.call();
       if (mounted) Navigator.of(context).pop(true);
     } on MarketFailure catch (e) {
       if (mounted) {
@@ -64,7 +68,10 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _openRegister() async {
     final done = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => RegisterPage(api: widget.api)),
+      MaterialPageRoute(
+        builder: (_) =>
+            RegisterPage(api: widget.api, onLoggedIn: widget.onLoggedIn),
+      ),
     );
     if (done == true && mounted) Navigator.of(context).pop(true);
   }

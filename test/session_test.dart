@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -7,8 +8,10 @@ import 'package:http/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/main.dart';
 import 'package:urfunfarming_mobile/auth/screens/login_page.dart';
+import 'package:urfunfarming_mobile/marketplace/listing_detail.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/screens/home.dart';
+import 'package:urfunfarming_mobile/screens/home_visitor.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
 import 'package:urfunfarming_mobile/widgets/app_field.dart';
 import 'package:urfunfarming_mobile/widgets/grower_tools_bar.dart';
@@ -26,9 +29,33 @@ class FakeServer {
       {this.grower = true, this.meStatus = 200, this.logoutFails = false});
 
   final bool grower;
-  final int meStatus;
+  int meStatus;
   final bool logoutFails;
   final paths = <String>[];
+
+  /// Turns down every token, as when it expired.
+  bool revoked = false;
+
+  /// Listings in the catalog.
+  int listings = 0;
+
+  /// When set, the log in reply waits for it.
+  Completer<void>? loginGate;
+
+  Map<String, Object> harvest(int i) => {
+        'id': 'h$i',
+        'title': 'Harvest $i',
+        'description': 'Rooftop harvest',
+        'category': 'herbs',
+        'quantity_label': '5 bunches',
+        'price_label': 'Rp8.000',
+        'price_unit_label': 'bunch',
+        'status_label': 'Available',
+        'city': 'Depok',
+        'area': 'Beji',
+        'available_from': '2026-12-01',
+        'grower_name': 'Ayu Lestari',
+      };
 
   Map<String, Object> get user => {
         'username': 'ayu',
@@ -42,11 +69,15 @@ class FakeServer {
       MarketApi(Uri.parse('https://example.test'), MockClient((r) async {
         paths.add(r.url.path);
         onRequest?.call(r);
+        if (revoked && r.headers.containsKey('Authorization')) {
+          return reply({'detail': 'Invalid token.'}, 401);
+        }
         switch (r.url.path) {
           case '/api/auth/logout/':
             if (logoutFails) throw http.ClientException('offline');
             return http.Response('', 204);
           case '/api/auth/login/':
+            await loginGate?.future;
             final body = jsonDecode(r.body) as Map;
             return body['password'] == 'garden123'
                 ? reply({'token': 'tok', ...user})
@@ -61,8 +92,15 @@ class FakeServer {
             return meStatus == 200
                 ? reply(user)
                 : reply({'detail': 'Invalid token.'}, meStatus);
+          case '/api/marketplace/listings/h1/':
+            return reply(harvest(1));
           default:
-            return reply({'count': 0, 'page': 1, 'pages': 1, 'results': []});
+            return reply({
+              'count': listings,
+              'page': 1,
+              'pages': 1,
+              'results': [for (var i = 1; i <= listings; i++) harvest(i)],
+            });
         }
       }), session: session);
 }
@@ -156,6 +194,101 @@ void main() {
 
     expect(logIn, findsOneWidget);
     expect(find.byType(ProfileMenuButton), findsNothing);
+  });
+
+  testWidgets('an expired token found by Home returns the app to visitor',
+      (tester) async {
+    final server = FakeServer();
+    final api =
+        server.api(session: const MarketSession('tok', 'Ayu Lestari', true));
+    await tester.pumpWidget(MyApp(marketApi: api));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileMenuButton), findsOneWidget);
+
+    server.revoked = true;
+    await tester.tap(find.descendant(
+        of: find.byType(MainNavBar), matching: find.text('Forum')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byType(MainNavBar), matching: find.text('Home')));
+    await tester.pumpAndSettle();
+
+    expect(api.session, isNull);
+    expect(logIn, findsOneWidget);
+    expect(find.byType(ProfileMenuButton), findsNothing);
+    expect(find.byType(HomeHero), findsOneWidget);
+    expect(find.textContaining('Good '), findsNothing);
+  });
+
+  testWidgets('a sign-in on a listing opened from Home shows on return',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final server = FakeServer()..listings = 1;
+    final api = server.api();
+    await tester.pumpWidget(MyApp(marketApi: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View listing'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ListingDetail), findsOneWidget);
+
+    // What the listing page's own sign-in leaves behind.
+    await api.login('ayu', 'garden123');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(logIn, findsNothing);
+    expect(find.text('AL'), findsOneWidget);
+    expect(find.text('Ayu Lestari.'), findsOneWidget);
+    expect(find.textContaining('· Grower and buyer'), findsOneWidget);
+    expect(find.byType(GrowerToolsBar), findsOneWidget);
+  });
+
+  testWidgets('leaving the log in page before the reply still shows the user',
+      (tester) async {
+    final server = FakeServer()..loginGate = Completer<void>();
+    await tester.pumpWidget(MyApp(marketApi: server.api()));
+    await tester.pumpAndSettle();
+    await tester.tap(logIn);
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Username'), 'ayu');
+    await tester.enterText(field('Password'), 'garden123');
+    await tester.tap(find.widgetWithText(AppButton, 'Log in'));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsNothing);
+    expect(logIn, findsOneWidget);
+
+    server.loginGate!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(logIn, findsNothing);
+    expect(find.text('Ayu Lestari.'), findsOneWidget);
+  });
+
+  testWidgets('roles that failed to load are tried again on the next page',
+      (tester) async {
+    final server = FakeServer(meStatus: 500);
+    await tester.pumpWidget(MyApp(
+        marketApi: server.api(
+            session: const MarketSession('tok', 'Ayu Lestari', true))));
+    await tester.pumpAndSettle();
+    // The session's name is enough to greet; the roles are not known yet.
+    expect(find.text('Ayu Lestari.'), findsOneWidget);
+    expect(find.textContaining('· Grower'), findsNothing);
+    expect(server.paths.where((p) => p == '/api/auth/me/'), hasLength(1));
+
+    server.meStatus = 200;
+    await tester.tap(find.descendant(
+        of: find.byType(MainNavBar), matching: find.text('Forum')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byType(MainNavBar), matching: find.text('Home')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· Grower and buyer'), findsOneWidget);
+    expect(server.paths.where((p) => p == '/api/auth/me/'), hasLength(2));
   });
 
   testWidgets('Log out tells the server and returns to visitor on Home',

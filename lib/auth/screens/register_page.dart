@@ -21,9 +21,13 @@ class RegisterPage extends StatefulWidget {
     required this.api,
     this.grower = false,
     this.buyer = false,
+    this.onLoggedIn,
   });
 
   final MarketApi api;
+
+  /// Called once logged in, even if the page was closed before the reply.
+  final VoidCallback? onLoggedIn;
 
   /// The roles ticked when the page opens.
   final bool grower;
@@ -80,6 +84,7 @@ class _RegisterPageState extends State<RegisterPage> {
         isGrower: _grower,
         isBuyer: _buyer,
       );
+      widget.onLoggedIn?.call();
       if (mounted) Navigator.of(context).pop(true);
     } on FormFailure catch (e) {
       if (!mounted) return;
@@ -107,7 +112,10 @@ class _RegisterPageState extends State<RegisterPage> {
 
   Future<void> _openLogin() async {
     final done = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => LoginPage(api: widget.api)),
+      MaterialPageRoute(
+        builder: (_) =>
+            LoginPage(api: widget.api, onLoggedIn: widget.onLoggedIn),
+      ),
     );
     if (done == true && mounted) Navigator.of(context).pop(true);
   }

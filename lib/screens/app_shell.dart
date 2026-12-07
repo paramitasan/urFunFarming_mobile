@@ -71,6 +71,7 @@ class _AppShellState extends State<AppShell> {
   // The session as last read, and the user it belongs to once loaded.
   MarketSession? _session;
   AuthUser? _user;
+  bool _loadingUser = false;
 
   bool get _visitor => _session == null;
   bool get _grower => _user?.isGrower ?? _session?.grower ?? false;
@@ -85,30 +86,46 @@ class _AppShellState extends State<AppShell> {
   // session again on every page change.
   void _readSession() {
     final session = _marketApi.session;
-    if (session?.token == _session?.token) {
-      _session = session;
-      return;
-    }
+    final same = session?.token == _session?.token;
     _session = session;
-    _user = null;
-    if (session != null) _loadUser(session.token);
+    if (!same) _user = null;
+    // Also tries again when the last load failed.
+    if (session != null && _user == null && !_loadingUser) {
+      _loadUser(session.token);
+    }
   }
 
   Future<void> _loadUser(String token) async {
+    _loadingUser = true;
     try {
       final user = await _auth.me();
-      if (!mounted || _session?.token != token) return;
-      setState(() => _user = user);
+      _loadingUser = false;
+      if (!mounted) return;
+      setState(() {
+        if (_session?.token == token) _user = user;
+        // The session may have changed while this one loaded.
+        _readSession();
+      });
     } on MarketFailure {
-      // A rejected token was dropped from the session; otherwise the name
-      // from the session is enough until the next try.
-      if (mounted) setState(_readSession);
+      _loadingUser = false;
+      // The name from the session is enough until the next page change
+      // tries again. A rejected token was dropped, so show that now.
+      _syncSession();
     }
+  }
+
+  // A load or a page on top can log in or drop the session without the
+  // shell knowing; this catches up.
+  void _syncSession() {
+    if (!mounted) return;
+    if (_marketApi.session?.token != _session?.token) setState(_readSession);
   }
 
   Future<void> _logIn() async {
     await Navigator.of(context).push(
-      MaterialPageRoute<bool>(builder: (_) => LoginPage(api: _marketApi)),
+      MaterialPageRoute<bool>(
+        builder: (_) => LoginPage(api: _marketApi, onLoggedIn: _syncSession),
+      ),
     );
     if (mounted) setState(_readSession);
   }
@@ -116,8 +133,12 @@ class _AppShellState extends State<AppShell> {
   Future<void> _createAccount({bool grower = false, bool buyer = false}) async {
     await Navigator.of(context).push(
       MaterialPageRoute<bool>(
-        builder: (_) =>
-            RegisterPage(api: _marketApi, grower: grower, buyer: buyer),
+        builder: (_) => RegisterPage(
+          api: _marketApi,
+          grower: grower,
+          buyer: buyer,
+          onLoggedIn: _syncSession,
+        ),
       ),
     );
     if (mounted) setState(_readSession);
@@ -222,6 +243,7 @@ class _AppShellState extends State<AppShell> {
           userName: _visitor ? null : _user?.displayName ?? _session!.name,
           roles: _user?.roles ?? '',
           marketApi: _marketApi,
+          onSessionCheck: _syncSession,
         ),
       AppDestination.market => _AboveBars(child: MarketScreen(api: _marketApi)),
       AppDestination.forum => const ForumPage(),
