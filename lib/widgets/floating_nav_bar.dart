@@ -31,13 +31,19 @@ class FloatingNavBar extends StatelessWidget {
   static const _border = 1.0;
   static const _compactPaddingX = 6.0;
 
+  /// On screens narrower than this the slim bar drops its icons, so the
+  /// labels keep their size (the website's sub-nav does the same).
+  static const _iconsFromWidth = 360.0;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final paddingX =
         slim ? AppNavbar.toolsPillPaddingX : AppNavbar.pillPaddingX;
+    final icons = !slim || MediaQuery.sizeOf(context).width >= _iconsFromWidth;
     // Room the icon takes beside each label.
-    final beside = slim ? NavBarItem.slimIconSize + NavBarItem.slimGap : 0.0;
+    final beside =
+        slim && icons ? NavBarItem.slimIconSize + NavBarItem.slimGap : 0.0;
     return Container(
       height: slim ? AppNavbar.toolsHeight : AppNavbar.height,
       // The 1 px border counts as padding too.
@@ -116,6 +122,7 @@ class FloatingNavBar extends StatelessWidget {
                             entry: entry,
                             compact: !fits,
                             slim: slim,
+                            showIcon: icons,
                           ),
                         ),
                       ],
@@ -243,11 +250,15 @@ class NavBarItem extends StatelessWidget {
     required this.entry,
     this.compact = false,
     this.slim = false,
+    this.showIcon = true,
   });
 
   final NavBarEntry entry;
   final bool compact;
   final bool slim;
+
+  /// False leaves a slim item with its label only.
+  final bool showIcon;
 
   static const iconSize = 22.0;
   static const slimIconSize = 16.0;
@@ -298,12 +309,14 @@ class NavBarItem extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        SvgIcon(
-                          entry.icon,
-                          size: NavBarItem.slimIconSize,
-                          color: foreground,
-                        ),
-                        const SizedBox(width: NavBarItem.slimGap),
+                        if (showIcon) ...[
+                          SvgIcon(
+                            entry.icon,
+                            size: NavBarItem.slimIconSize,
+                            color: foreground,
+                          ),
+                          const SizedBox(width: NavBarItem.slimGap),
+                        ],
                         Flexible(child: text),
                       ],
                     )

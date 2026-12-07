@@ -145,6 +145,23 @@ void main() {
     expect(find.byType(MarketScreen), findsOneWidget);
   });
 
+  testWidgets('See all takes taps over 44 px and stays level with the title',
+      (tester) async {
+    await pumpHome(tester, apiWith((r) async => catalogOf(2)));
+    await tester.pumpAndSettle();
+    final title = tester.getRect(find.text(heading));
+    final label = tester.getRect(find.text('See all'));
+    final button = tester.getRect(find.widgetWithText(TextButton, 'See all'));
+
+    expect(button.height, greaterThanOrEqualTo(44));
+    expect(button.width, greaterThanOrEqualTo(44));
+    expect(label.center.dy, moreOrLessEquals(title.center.dy, epsilon: 0.5));
+    // The gaps are as before: 28 above for a visitor, 10 to the cards.
+    expect(tester.getTopLeft(find.byType(ListingCard).first).dy - title.bottom,
+        10);
+    expect(button.top, title.top - 28);
+  });
+
   testWidgets('no layout errors with listings at 200% text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

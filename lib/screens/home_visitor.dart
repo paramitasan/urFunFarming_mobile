@@ -100,11 +100,18 @@ class SectionHeading extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.onSeeAll,
+    this.gapAbove = 0,
+    this.gapBelow = 0,
   });
 
   final String title;
   final String? subtitle;
   final VoidCallback? onSeeAll;
+
+  /// Space around the title. It is part of the heading so "See all" can
+  /// take taps there too: the link looks small but is 44 px high or more.
+  final double gapAbove;
+  final double gapBelow;
 
   @override
   Widget build(BuildContext context) {
@@ -113,32 +120,56 @@ class SectionHeading extends StatelessWidget {
       header: true,
       child: Text(title, style: AppText.h3.copyWith(color: colors.onSurface)),
     );
+    final gaps = EdgeInsets.only(top: gapAbove, bottom: gapBelow);
+    final linkStyle =
+        Theme.of(context).textTheme.labelLarge!.merge(AppText.labelSmall);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (onSeeAll case final onSeeAll?)
-          Row(
+          Stack(
             children: [
-              Expanded(child: heading),
-              const SizedBox(width: 8),
-              TextButton(
-                onPressed: onSeeAll,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.onSurfaceVariant,
-                  textStyle: Theme.of(context)
-                      .textTheme
-                      .labelLarge!
-                      .merge(AppText.labelSmall),
-                  minimumSize: Size.zero,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              Padding(
+                padding: gaps,
+                child: Row(
+                  children: [
+                    Expanded(child: heading),
+                    const SizedBox(width: 12),
+                    // Keeps the link's room, so a long title wraps before it.
+                    ExcludeSemantics(
+                      child: Opacity(
+                        opacity: 0,
+                        child: RichText(
+                          text: TextSpan(text: 'See all', style: linkStyle),
+                          textScaler: MediaQuery.textScalerOf(context),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                 ),
-                child: const Text('See all'),
+              ),
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                child: TextButton(
+                  onPressed: onSeeAll,
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.onSurfaceVariant,
+                    textStyle: linkStyle,
+                    minimumSize: Size.zero,
+                    // The label stays level with the title.
+                    padding: gaps + const EdgeInsets.symmetric(horizontal: 4),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('See all'),
+                ),
               ),
             ],
           )
         else
-          heading,
+          Padding(padding: gaps, child: heading),
         if (subtitle case final subtitle?) ...[
           const SizedBox(height: 2),
           Text(

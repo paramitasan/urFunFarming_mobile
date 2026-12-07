@@ -108,44 +108,42 @@ class _ForumPreviewState extends State<ForumPreview> {
         if (questions == null || questions.isEmpty) {
           return const SizedBox.shrink();
         }
-        return Padding(
-          padding: EdgeInsets.only(top: widget.gap),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SectionHeading(
-                title: 'From the forum',
-                onSeeAll: widget.onSeeAll,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionHeading(
+              title: 'From the forum',
+              onSeeAll: widget.onSeeAll,
+              gapAbove: widget.gap,
+              gapBelow: 10,
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(AppRadii.lg),
+                border: Border.all(color: colors.outlineVariant),
               ),
-              const SizedBox(height: 10),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(AppRadii.lg),
-                  border: Border.all(color: colors.outlineVariant),
-                ),
-                child: Padding(
-                  // Figma's 16/4 inside the 1 px border.
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 17, vertical: 5),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < questions.length; i++) ...[
-                        if (i > 0)
-                          Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: colors.outlineVariant,
-                          ),
-                        _QuestionRow(questions[i]),
-                      ],
+              child: Padding(
+                // Figma's 16/4 inside the 1 px border.
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 17, vertical: 5),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < questions.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: colors.outlineVariant,
+                        ),
+                      _QuestionRow(questions[i]),
                     ],
-                  ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
