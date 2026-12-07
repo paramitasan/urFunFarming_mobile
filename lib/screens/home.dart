@@ -1,10 +1,13 @@
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:urfunfarming_mobile/marketplace/listing_detail.dart';
+import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/part_of_day.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/home_tile.dart';
+import 'package:urfunfarming_mobile/widgets/listing_card.dart';
 import 'package:urfunfarming_mobile/widgets/sky_scene.dart';
 
 const _growingTools = [
@@ -63,6 +66,7 @@ class HomePage extends StatelessWidget {
     required this.onOpen,
     this.userName = 'Muhamad Idris',
     this.today,
+    this.marketApi,
   });
 
   final bool isGrower;
@@ -75,6 +79,9 @@ class HomePage extends StatelessWidget {
 
   /// Date and time for the card; defaults to now (injectable for tests).
   final DateTime? today;
+
+  /// Loads the newest listings; without it the section is left out.
+  final MarketApi? marketApi;
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +112,11 @@ class HomePage extends StatelessWidget {
           items: _neighborhood,
           onOpen: onOpen,
         ),
+        if (marketApi case final api?)
+          _FreshListings(
+            api: api,
+            onSeeAll: () => onOpen(AppDestination.market),
+          ),
       ],
     );
   }
@@ -164,6 +176,115 @@ class _TileSection extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Figma: Fresh from nearby rooftops. Hidden on errors or when empty.
+class _FreshListings extends StatefulWidget {
+  const _FreshListings({required this.api, required this.onSeeAll});
+
+  final MarketApi api;
+  final VoidCallback onSeeAll;
+
+  static const shown = 6;
+
+  @override
+  State<_FreshListings> createState() => _FreshListingsState();
+}
+
+class _FreshListingsState extends State<_FreshListings> {
+  late final Future<MarketPage> _page = widget.api.catalog();
+
+  void _open(Harvest listing) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ListingDetail(widget.api, listing.id),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<MarketPage>(
+      future: _page,
+      builder: (context, snapshot) {
+        final List<Widget> cards;
+        if (snapshot.connectionState != ConnectionState.done) {
+          cards = const [
+            ListingCardPlaceholder(),
+            ListingCardPlaceholder(),
+            ListingCardPlaceholder(),
+          ];
+        } else if (snapshot.data case final page?
+            when page.listings.isNotEmpty) {
+          cards = [
+            for (final listing in page.listings.take(_FreshListings.shown))
+              ListingCard(listing: listing, onView: () => _open(listing)),
+          ];
+        } else {
+          return const SizedBox.shrink();
+        }
+        return _ListingsSection(onSeeAll: widget.onSeeAll, cards: cards);
+      },
+    );
+  }
+}
+
+class _ListingsSection extends StatelessWidget {
+  const _ListingsSection({required this.onSeeAll, required this.cards});
+
+  final VoidCallback onSeeAll;
+  final List<Widget> cards;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Fresh from nearby rooftops',
+                  style: AppText.h3.copyWith(color: colors.onSurface),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: onSeeAll,
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.onSurfaceVariant,
+                  textStyle: Theme.of(context)
+                      .textTheme
+                      .labelLarge!
+                      .merge(AppText.labelSmall),
+                  minimumSize: Size.zero,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('See all'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < cards.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    cards[i],
+                  ],
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

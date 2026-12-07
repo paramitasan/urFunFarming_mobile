@@ -28,6 +28,9 @@ void main() {
         theme: appTheme(), home: AppShell(isGrower: true, marketApi: api)));
     Finder tab(String label) => find.descendant(
         of: find.byType(MainNavBar), matching: find.text(label));
+    await tester.pumpAndSettle();
+    expect(paths, ['/api/marketplace/listings/'], reason: 'Home listings');
+    paths.clear();
 
     await tester.tap(tab('Market'));
     await tester.pumpAndSettle();

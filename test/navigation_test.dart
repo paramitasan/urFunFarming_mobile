@@ -43,7 +43,7 @@ Finder growerTool(String label) => find.descendant(
 
 void main() {
   testWidgets('the app starts on Home', (tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(MyApp(marketApi: fakeMarketApi()));
     await tester.pumpAndSettle();
 
     expect(find.byType(AppShell), findsOneWidget);

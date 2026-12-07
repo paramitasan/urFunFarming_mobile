@@ -101,6 +101,7 @@ class _AppShellState extends State<AppShell> {
           isGrower: widget.isGrower,
           onOpen: _select,
           userName: sampleUserName,
+          marketApi: _marketApi,
         ),
       AppDestination.market => MarketScreen(api: _marketApi),
       AppDestination.forum => const ForumPage(),
