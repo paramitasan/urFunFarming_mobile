@@ -1,6 +1,7 @@
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:urfunfarming_mobile/part_of_day.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/home_tile.dart';
@@ -71,11 +72,12 @@ class HomePage extends StatelessWidget {
   // TODO: use the logged-in user's name once login exists.
   final String userName;
 
-  /// Date shown on the card; defaults to now (injectable for tests).
+  /// Date and time for the card; defaults to now (injectable for tests).
   final DateTime? today;
 
   @override
   Widget build(BuildContext context) {
+    final now = today ?? DateTime.now();
     return ListView(
       // The bars float over the bottom of the list.
       padding: EdgeInsets.fromLTRB(
@@ -86,8 +88,9 @@ class HomePage extends StatelessWidget {
       ),
       children: [
         _GreetingCard(
+          period: PartOfDay.of(now),
           name: userName,
-          meta: '${_formatDate(today ?? DateTime.now())} · '
+          meta: '${_formatDate(now)} · '
               '${isGrower ? 'Grower and buyer' : 'Buyer'}',
         ),
         if (isGrower)
@@ -169,8 +172,13 @@ class _TileSection extends StatelessWidget {
 /// Figma: Parts / Home / Greeting card, without the skyline illustration.
 // TODO: add the sun, cloud and skyline illustration from Figma.
 class _GreetingCard extends StatelessWidget {
-  const _GreetingCard({required this.name, required this.meta});
+  const _GreetingCard({
+    required this.period,
+    required this.name,
+    required this.meta,
+  });
 
+  final PartOfDay period;
   final String name;
   final String meta;
 
@@ -192,7 +200,7 @@ class _GreetingCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Good morning,', style: headline),
+          Text(period.greeting, style: headline),
           Text('$name.', style: headline),
           const SizedBox(height: 6),
           Text(

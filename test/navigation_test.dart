@@ -48,7 +48,10 @@ void main() {
 
     expect(find.byType(AppShell), findsOneWidget);
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('Good morning,'), findsOneWidget);
+    expect(
+        find.textContaining(
+            RegExp(r'^Good (morning|afternoon|evening|night),$')),
+        findsOneWidget);
     // find.bySemanticsLabel misses it on Flutter 3.24.5.
     expect(
         find.byWidgetPredicate(

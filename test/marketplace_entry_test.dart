@@ -53,7 +53,10 @@ void main() {
     await tester.tap(tab('Home'));
     await tester.pumpAndSettle();
     expect(find.byType(MarketScreen), findsNothing);
-    expect(find.text('Good morning,'), findsOneWidget);
+    expect(
+        find.textContaining(
+            RegExp(r'^Good (morning|afternoon|evening|night),$')),
+        findsOneWidget);
     expect(find.byType(AppBar), findsOneWidget);
   });
 }
