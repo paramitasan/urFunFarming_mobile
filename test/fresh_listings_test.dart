@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -167,6 +168,35 @@ void main() {
     expect(tester.getTopLeft(find.byType(ListingCard).first).dy - title.bottom,
         10);
     expect(button.top, title.top - 28);
+  });
+
+  testWidgets('the See all hover is a pill as tall as the words',
+      (tester) async {
+    await pumpHome(tester, apiWith((r) async => catalogOf(2)));
+    await tester.pumpAndSettle();
+    final label = find.text('See all');
+    final pill = find.ancestor(of: label, matching: find.byType(DecoratedBox));
+    Color fill() =>
+        (tester.widget<DecoratedBox>(pill.first).decoration as ShapeDecoration)
+            .color!;
+    expect(fill(), AppColors.muted.withAlpha(0));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(label));
+    await tester.pumpAndSettle();
+
+    // TextButton's hover strength, 8%.
+    expect(fill(), AppColors.muted.withAlpha(20));
+    final words = tester.getRect(label);
+    final shown = tester.getRect(pill.first);
+    // 2 px above and below the words, not the 44 px tap area.
+    expect(shown.height, moreOrLessEquals(words.height + 4, epsilon: 0.5));
+    expect(tester.getSize(find.widgetWithText(TextButton, 'See all')).height,
+        greaterThanOrEqualTo(44));
+    // Still lines up as before: the words end 4 px inside the edge.
+    expect(words.right, 390 - 20 - 4);
   });
 
   testWidgets('no layout errors with listings at 200% text', (tester) async {

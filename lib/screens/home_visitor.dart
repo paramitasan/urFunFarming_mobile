@@ -127,6 +127,8 @@ class SectionHeading extends StatelessWidget {
       children: [
         if (onSeeAll case final onSeeAll?)
           Stack(
+            // The link's pill reaches 4 px past the edge, as the text did.
+            clipBehavior: Clip.none,
             children: [
               Padding(
                 padding: gaps,
@@ -151,19 +153,9 @@ class SectionHeading extends StatelessWidget {
               Positioned(
                 top: 0,
                 bottom: 0,
-                right: 0,
-                child: TextButton(
-                  onPressed: onSeeAll,
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.onSurfaceVariant,
-                    textStyle: linkStyle,
-                    minimumSize: Size.zero,
-                    // The label stays level with the title.
-                    padding: gaps + const EdgeInsets.symmetric(horizontal: 4),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: const Text('See all'),
-                ),
+                right: -4,
+                child:
+                    _SeeAll(onPressed: onSeeAll, gaps: gaps, style: linkStyle),
               ),
             ],
           )
@@ -177,6 +169,76 @@ class SectionHeading extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// "See all": taps anywhere in the heading's height, but the hover and
+/// press highlight is a pill only as tall as the words.
+class _SeeAll extends StatefulWidget {
+  const _SeeAll({
+    required this.onPressed,
+    required this.gaps,
+    required this.style,
+  });
+
+  final VoidCallback onPressed;
+  final EdgeInsets gaps;
+  final TextStyle style;
+
+  @override
+  State<_SeeAll> createState() => _SeeAllState();
+}
+
+class _SeeAllState extends State<_SeeAll> {
+  final _states = WidgetStatesController();
+
+  @override
+  void dispose() {
+    _states.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
+    return TextButton(
+      onPressed: widget.onPressed,
+      statesController: _states,
+      style: TextButton.styleFrom(
+        foregroundColor: color,
+        textStyle: widget.style,
+        minimumSize: Size.zero,
+        // The label stays level with the title.
+        padding: widget.gaps,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        // No full-height highlight or ripple; the pill below shows them.
+        overlayColor: Colors.transparent,
+        splashFactory: NoSplash.splashFactory,
+      ),
+      child: ValueListenableBuilder<Set<WidgetState>>(
+        valueListenable: _states,
+        builder: (context, states, child) {
+          // TextButton's own strengths: 8% on hover, 10% pressed or focused.
+          final alpha = states.contains(WidgetState.pressed) ||
+                  states.contains(WidgetState.focused)
+              ? 26
+              : states.contains(WidgetState.hovered)
+                  ? 20
+                  : 0;
+          return DecoratedBox(
+            decoration: ShapeDecoration(
+              color: color.withAlpha(alpha),
+              shape: const StadiumBorder(),
+            ),
+            child: child,
+          );
+        },
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          child: Text('See all'),
+        ),
+      ),
     );
   }
 }
