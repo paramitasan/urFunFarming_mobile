@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
+import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/grower_tools_bar.dart';
 import 'package:urfunfarming_mobile/widgets/main_nav_bar.dart';
 
@@ -12,25 +13,37 @@ class BottomBars extends StatelessWidget {
     required this.current,
     required this.onSelect,
     required this.showTools,
+    this.toolsHidden = false,
   });
 
   final AppDestination current;
   final ValueChanged<AppDestination> onSelect;
   final bool showTools;
 
+  /// Slides the grower tools behind the main bar while the page scrolls.
+  final bool toolsHidden;
+
   /// The fade starts this far above the top bar.
   static const fadeHeight = 64.0;
+  static const _gap = 8.0;
+  static const _slide = Duration(milliseconds: 200);
 
   @override
   Widget build(BuildContext context) {
+    final hide = showTools && toolsHidden;
     return Stack(
       children: [
         Positioned.fill(
           // Only paints; taps go through to the page.
           child: IgnorePointer(
-            child: CustomPaint(
-              painter: BottomFadePainter(
-                color: Theme.of(context).colorScheme.surface,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: hide ? AppNavbar.height + _gap : 0),
+              duration: _slide,
+              builder: (context, top, _) => CustomPaint(
+                painter: BottomFadePainter(
+                  color: Theme.of(context).colorScheme.surface,
+                  top: top,
+                ),
               ),
             ),
           ),
@@ -44,8 +57,25 @@ class BottomBars extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (showTools) ...[
-                  GrowerToolsBar(current: current, onSelect: onSelect),
-                  const SizedBox(height: 8),
+                  IgnorePointer(
+                    ignoring: hide,
+                    child: ExcludeSemantics(
+                      excluding: hide,
+                      child: AnimatedSlide(
+                        offset: hide ? const Offset(0, 1) : Offset.zero,
+                        duration: _slide,
+                        child: AnimatedOpacity(
+                          opacity: hide ? 0 : 1,
+                          duration: _slide,
+                          child: GrowerToolsBar(
+                            current: current,
+                            onSelect: onSelect,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: _gap),
                 ],
                 MainNavBar(current: current, onSelect: onSelect),
               ],

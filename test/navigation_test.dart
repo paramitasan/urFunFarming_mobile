@@ -275,6 +275,8 @@ void main() {
 
       await tester.drag(find.byType(ListView), const Offset(0, -3000));
       await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
       final lastTile = find.byType(HomeTile).last;
       final fadeTop = tester.getTopLeft(find.byType(GrowerToolsBar)).dy -
           BottomBars.fadeHeight;
@@ -295,6 +297,59 @@ void main() {
       expect(point.dy, closeTo(inFade, 1));
       final hits = tester.hitTestOnBinding(point).path.map((e) => e.target);
       expect(hits, contains(tester.renderObject(tile)));
+    });
+
+    bool toolsHidden(WidgetTester tester) {
+      Finder above(Type type) => find.ancestor(
+          of: find.byType(GrowerToolsBar), matching: find.byType(type));
+      final opacity = tester.widget<AnimatedOpacity>(above(AnimatedOpacity));
+      final ignore = tester.widget<IgnorePointer>(above(IgnorePointer).first);
+      expect(ignore.ignoring, opacity.opacity == 0);
+      return opacity.opacity == 0;
+    }
+
+    double fadeTop(WidgetTester tester) {
+      final paint = tester.widget<CustomPaint>(find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is BottomFadePainter));
+      return (paint.painter! as BottomFadePainter).top;
+    }
+
+    testWidgets('scrolling hides the grower bar until the page stops',
+        (tester) async {
+      await phone(tester);
+      final mainTop = tester.getTopLeft(find.byType(MainNavBar));
+      expect(toolsHidden(tester), isFalse);
+
+      final gesture =
+          await tester.startGesture(tester.getCenter(find.byType(ListView)));
+      await gesture.moveBy(const Offset(0, -40));
+      await gesture.moveBy(const Offset(0, -40));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(toolsHidden(tester), isTrue);
+      expect(fadeTop(tester), AppNavbar.height + 8);
+      expect(tester.getTopLeft(find.byType(MainNavBar)), mainTop);
+
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(toolsHidden(tester), isTrue);
+
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(toolsHidden(tester), isFalse);
+      expect(fadeTop(tester), 0);
+      expect(tester.getTopLeft(find.byType(MainNavBar)), mainTop);
+    });
+
+    testWidgets('leaving the page while hidden leaves no timer behind',
+        (tester) async {
+      await phone(tester);
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
+      await tester.pump();
+      expect(toolsHidden(tester), isTrue);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 
