@@ -6,9 +6,11 @@ import 'package:http/testing.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/main.dart';
-import 'package:urfunfarming_mobile/marketplace/forms.dart';
+import 'package:urfunfarming_mobile/auth/screens/login_page.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/screens/home.dart';
+import 'package:urfunfarming_mobile/widgets/app_button.dart';
+import 'package:urfunfarming_mobile/widgets/app_field.dart';
 import 'package:urfunfarming_mobile/widgets/grower_tools_bar.dart';
 import 'package:urfunfarming_mobile/widgets/main_nav_bar.dart';
 import 'package:urfunfarming_mobile/widgets/profile_menu.dart';
@@ -67,13 +69,16 @@ class FakeServer {
 
 Finder get logIn => find.widgetWithText(OutlinedButton, 'Log in');
 
+Finder field(String label) => find.descendant(
+    of: find.widgetWithText(AppField, label), matching: find.byType(TextField));
+
 Future<void> signIn(WidgetTester tester) async {
   await tester.tap(logIn);
   await tester.pumpAndSettle();
-  expect(find.byType(SignInPage), findsOneWidget);
-  await tester.enterText(find.byType(TextField).at(0), 'ayu');
-  await tester.enterText(find.byType(TextField).at(1), 'garden123');
-  await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+  expect(find.byType(LoginPage), findsOneWidget);
+  await tester.enterText(field('Username'), 'ayu');
+  await tester.enterText(field('Password'), 'garden123');
+  await tester.tap(find.widgetWithText(AppButton, 'Log in'));
   await tester.pumpAndSettle();
 }
 
@@ -98,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
     await signIn(tester);
 
-    expect(find.byType(SignInPage), findsNothing);
+    expect(find.byType(LoginPage), findsNothing);
     expect(logIn, findsNothing);
     expect(find.text('AL'), findsOneWidget);
     expect(find.text('Ayu Lestari.'), findsOneWidget);

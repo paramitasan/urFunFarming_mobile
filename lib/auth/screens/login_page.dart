@@ -1,17 +1,115 @@
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:urfunfarming_mobile/widgets/empty_state.dart';
+import 'package:urfunfarming_mobile/marketplace/market_api.dart';
+import 'package:urfunfarming_mobile/widgets/app_alert.dart';
+import 'package:urfunfarming_mobile/widgets/app_button.dart';
+import 'package:urfunfarming_mobile/widgets/app_field.dart';
+import 'package:urfunfarming_mobile/widgets/back_top_bar.dart';
+import 'package:urfunfarming_mobile/widgets/form_section.dart';
 
-/// Log in page, opened with Navigator.push on top of the app shell.
-class LoginPage extends StatelessWidget {
-  const LoginPage({super.key});
+/// Log in with a username and password. The session lands on [api], the
+/// app's shared MarketApi, and the page closes with true.
+///
+/// Built from the Figma parts; wording from the website's login page.
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key, required this.api});
+
+  final MarketApi api;
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final _username = TextEditingController();
+  final _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
+  String? _usernameError;
+  String? _passwordError;
+
+  static const _required = 'This field is required.';
+
+  @override
+  void dispose() {
+    _username.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    setState(() {
+      _error = null;
+      _usernameError = _username.text.trim().isEmpty ? _required : null;
+      _passwordError = _password.text.isEmpty ? _required : null;
+    });
+    if (_usernameError != null || _passwordError != null) return;
+    setState(() => _busy = true);
+    try {
+      await widget.api.login(_username.text, _password.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } on MarketFailure catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _busy = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final error = _error;
     return Scaffold(
-      appBar: AppBar(title: const Text('Log in')),
-      body: const EmptyState(title: 'Log in'),
+      appBar: const BackTopBar(),
+      body: AutofillGroup(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+          children: [
+            const FormPageHeading(
+              title: 'Welcome back',
+              subtitle: 'Log in to check on your gardens, listings and '
+                  'questions.',
+            ),
+            const SizedBox(height: 20),
+            if (error != null) ...[
+              AppAlert(error, error: true),
+              const SizedBox(height: 20),
+            ],
+            FormSection(
+              children: [
+                AppField(
+                  label: 'Username',
+                  controller: _username,
+                  hint: 'e.g. idris_k',
+                  error: _usernameError,
+                  autofillHints: const [AutofillHints.username],
+                  textInputAction: TextInputAction.next,
+                ),
+                AppField(
+                  label: 'Password',
+                  controller: _password,
+                  hint: 'Your password',
+                  error: _passwordError,
+                  obscure: true,
+                  autofillHints: const [AutofillHints.password],
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submit(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            AppButton(
+              label: _busy ? 'Logging in…' : 'Log in',
+              onPressed: _busy ? null : _submit,
+              expand: true,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

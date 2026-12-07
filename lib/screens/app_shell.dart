@@ -3,12 +3,12 @@ import 'dart:math' as math;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/auth/auth_api.dart';
+import 'package:urfunfarming_mobile/auth/screens/login_page.dart';
 import 'package:urfunfarming_mobile/care/screens/care_page.dart';
 import 'package:urfunfarming_mobile/explore/screens/explore_page.dart';
 import 'package:urfunfarming_mobile/forum/screens/forum_page.dart';
 import 'package:urfunfarming_mobile/gardens/screens/gardens_page.dart';
 import 'package:urfunfarming_mobile/journal/screens/journal_page.dart';
-import 'package:urfunfarming_mobile/marketplace/forms.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/marketplace/market_bootstrap.dart';
 import 'package:urfunfarming_mobile/marketplace/market_screen.dart';
@@ -105,9 +105,8 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _logIn() async {
-    // The marketplace's sign-in page until the app has its own.
     await Navigator.of(context).push(
-      MaterialPageRoute<bool>(builder: (_) => SignInPage(_marketApi)),
+      MaterialPageRoute<bool>(builder: (_) => LoginPage(api: _marketApi)),
     );
     if (mounted) setState(_readSession);
   }
