@@ -71,4 +71,85 @@ void main() {
             .having((e) => e.message, 'message', contains('Cannot reach'))));
     expect(auth.market.session, isNotNull);
   });
+
+  group('register', () {
+    Future<void> register(AuthApi auth) => auth.register(
+          displayName: ' Ayu Lestari ',
+          username: 'ayu',
+          password1: 'garden123',
+          password2: 'garden123',
+          isGrower: true,
+          isBuyer: false,
+        );
+
+    test('sends the form, then logs in with it', () async {
+      final requests = <http.Request>[];
+      final auth = authWith((r) async {
+        requests.add(r);
+        return r.url.path == '/api/auth/register/'
+            ? reply({'username': 'ayu', 'display_name': 'Ayu Lestari'}, 201)
+            : reply({
+                'token': 'new',
+                'username': 'ayu',
+                'display_name': 'Ayu Lestari',
+                'is_grower': true,
+                'is_buyer': false,
+              });
+      }, session: null);
+
+      await register(auth);
+      expect(requests.map((r) => r.url.path),
+          ['/api/auth/register/', '/api/auth/login/']);
+      expect(requests.first.method, 'POST');
+      expect(requests.first.headers['Authorization'], isNull);
+      expect(jsonDecode(requests.first.body), {
+        'display_name': 'Ayu Lestari',
+        'username': 'ayu',
+        'password1': 'garden123',
+        'password2': 'garden123',
+        'is_grower': true,
+        'is_buyer': false,
+      });
+      expect(jsonDecode(requests.last.body),
+          {'username': 'ayu', 'password': 'garden123'});
+      expect(auth.market.session?.token, 'new');
+    });
+
+    test('the server\'s form errors come back per field', () async {
+      final auth = authWith(
+          (_) async => reply({
+                'errors': {
+                  'username': ['A user with that username already exists.'],
+                  'password2': ['The two password fields didn’t match.'],
+                  '__all__': [
+                    'Pick at least one role: growing, buying, or both.'
+                  ],
+                }
+              }, 400),
+          session: null);
+
+      await expectLater(
+          register(auth),
+          throwsA(isA<FormFailure>()
+              .having((e) => e['username'], 'username',
+                  'A user with that username already exists.')
+              .having((e) => e['password2'], 'password2',
+                  'The two password fields didn’t match.')
+              .having((e) => e.message, 'message',
+                  'Pick at least one role: growing, buying, or both.')));
+      expect(auth.market.session, isNull);
+    });
+
+    test('a failed log in after sign-up says the account is ready', () async {
+      final auth = authWith(
+          (r) async => r.url.path == '/api/auth/register/'
+              ? reply({'username': 'ayu'}, 201)
+              : reply({'detail': 'Server error'}, 500),
+          session: null);
+      await expectLater(
+          register(auth),
+          throwsA(isA<MarketFailure>().having(
+              (e) => e.message, 'message', contains('account is ready'))));
+    });
+  });
 }

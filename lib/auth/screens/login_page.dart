@@ -1,12 +1,14 @@
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:urfunfarming_mobile/auth/screens/register_page.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/widgets/app_alert.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
 import 'package:urfunfarming_mobile/widgets/app_field.dart';
 import 'package:urfunfarming_mobile/widgets/back_top_bar.dart';
 import 'package:urfunfarming_mobile/widgets/form_section.dart';
+import 'package:urfunfarming_mobile/widgets/switch_link.dart';
 
 /// Log in with a username and password. The session lands on [api], the
 /// app's shared MarketApi, and the page closes with true.
@@ -60,6 +62,13 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  Future<void> _openRegister() async {
+    final done = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => RegisterPage(api: widget.api)),
+    );
+    if (done == true && mounted) Navigator.of(context).pop(true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final error = _error;
@@ -106,6 +115,12 @@ class _LoginPageState extends State<LoginPage> {
               label: _busy ? 'Logging in…' : 'Log in',
               onPressed: _busy ? null : _submit,
               expand: true,
+            ),
+            const SizedBox(height: 12),
+            SwitchLink(
+              question: 'New to UrFunFarming?',
+              action: 'Create an account',
+              onPressed: _busy ? null : _openRegister,
             ),
           ],
         ),

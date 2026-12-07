@@ -36,6 +36,22 @@ class AuthUser {
       };
 }
 
+/// A form the server turned down, with its messages per field. Messages
+/// not tied to one field are under "__all__".
+class FormFailure extends MarketFailure {
+  FormFailure(this.fields, [int? status])
+      : super(
+          (fields['__all__'] ?? const ['Check the form and try again.'])
+              .join(' '),
+          status,
+        );
+
+  final Map<String, List<String>> fields;
+
+  /// The first message for [field], if any.
+  String? operator [](String field) => fields[field]?.first;
+}
+
 /// Account calls. They share the marketplace's session, so a log in on
 /// either side counts for both.
 class AuthApi {
@@ -55,12 +71,44 @@ class AuthApi {
     return AuthUser.fromJson(_json(response));
   }
 
+  /// Creates the account, then logs in with it: the server gives no token
+  /// on sign-up. Throws [FormFailure] when the server turns the form down.
+  Future<void> register({
+    required String displayName,
+    required String username,
+    required String password1,
+    required String password2,
+    required bool isGrower,
+    required bool isBuyer,
+  }) async {
+    final response = await _send('POST', '/api/auth/register/', body: {
+      'display_name': displayName.trim(),
+      'username': username.trim(),
+      'password1': password1,
+      'password2': password2,
+      'is_grower': isGrower,
+      'is_buyer': isBuyer,
+    });
+    if (response.statusCode == 400) throw _formFailure(response);
+    _json(response);
+    try {
+      await market.login(username, password1);
+    } on MarketFailure {
+      throw const MarketFailure(
+          'Your account is ready, but logging in failed. Log in to continue.');
+    }
+  }
+
   Future<http.Response> _send(String method, String path,
-      {String? token}) async {
+      {String? token, Json? body}) async {
     final request = http.Request(method, market.origin.resolve(path))
       ..followRedirects = false;
     request.headers['Accept'] = 'application/json';
     if (token != null) request.headers['Authorization'] = 'Token $token';
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
     try {
       return await market.client
           .send(request)
@@ -72,6 +120,27 @@ class AuthApi {
       throw const MarketFailure(
           'Cannot reach the server. Check the connection and retry.');
     }
+  }
+
+  MarketFailure _formFailure(http.Response response) {
+    Object? body;
+    try {
+      body = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      body = null;
+    }
+    final errors = body is Map ? body['errors'] : null;
+    if (errors is Map) {
+      return FormFailure(
+        {
+          for (final MapEntry(:key, :value) in errors.entries)
+            if (value is List) '$key': [for (final v in value) '$v'],
+        },
+        response.statusCode,
+      );
+    }
+    return MarketFailure('The server answered HTTP ${response.statusCode}.',
+        response.statusCode);
   }
 
   Json _json(http.Response response) {
