@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/auth/screens/register_page.dart';
+import 'package:urfunfarming_mobile/care/screens/care_page.dart';
+import 'package:urfunfarming_mobile/gardens/screens/gardens_page.dart';
+import 'package:urfunfarming_mobile/journal/screens/journal_page.dart';
 import 'package:urfunfarming_mobile/marketplace/market_screen.dart';
 import 'package:urfunfarming_mobile/part_of_day.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
@@ -13,6 +16,7 @@ import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
 import 'package:urfunfarming_mobile/widgets/role_card.dart';
 import 'package:urfunfarming_mobile/widgets/sky_scene.dart';
+import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
 import 'navigation_test.dart' show fakeMarketApi, growerSession;
 
@@ -30,6 +34,18 @@ Future<void> pumpHero(WidgetTester tester, DateTime today) =>
         body: HomePage(isGrower: false, onOpen: (_) {}, today: today),
       ),
     ));
+
+/// A view tall enough to build the whole visitor Home.
+void tallView(WidgetTester tester, [double width = 390]) {
+  tester.view.physicalSize = Size(width, 2600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+Finder stepIcon(String asset) => find.byWidgetPredicate((w) =>
+    w is Container &&
+    w.child is SvgIcon &&
+    (w.child! as SvgIcon).asset == asset);
 
 Finder inSky(String key) => find.descendant(
     of: find.byType(SkyScene), matching: find.byKey(ValueKey(key)));
@@ -122,4 +138,72 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final (tool, page) in [
+    ('My gardens', GardensPage),
+    ('Plant journal', JournalPage),
+    ('Plant care', CarePage),
+    ('Market', MarketScreen),
+  ]) {
+    testWidgets('the "$tool" step opens $page', (tester) async {
+      // Wide, as the Market header overflows a phone in the test font.
+      tallView(tester, 800);
+      await tester.pumpWidget(visitorShell());
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byType(HowItWorks), matching: find.text(tool)));
+      await tester.pumpAndSettle();
+      expect(find.byType(page), findsOneWidget);
+    });
+  }
+
+  testWidgets('the line runs from icon to icon', (tester) async {
+    tallView(tester);
+    await tester.pumpWidget(visitorShell());
+    await tester.pumpAndSettle();
+
+    final icons = [
+      for (final name in ['gardens', 'journal', 'care', 'market'])
+        tester.getRect(stepIcon('assets/icons/tile_$name.svg').last),
+    ];
+    final lines = find.byKey(const ValueKey('step line'));
+    expect(lines, findsNWidgets(3));
+    for (var i = 0; i < 3; i++) {
+      final line = tester.getRect(lines.at(i));
+      expect(line.width, 2);
+      expect(line.center.dx, icons[i].center.dx);
+      expect(line.top, icons[i].bottom);
+      expect(line.bottom, icons[i + 1].top);
+    }
+    // Figma: icons 20 px apart from row to row, plus the step's 98 px.
+    final card = tester.getRect(find
+        .descendant(
+            of: find.byType(HowItWorks), matching: find.byType(Material))
+        .first);
+    expect(icons.first.topLeft - card.topLeft, const Offset(17, 19));
+  });
+
+  testWidgets('visitor sections are 28 px apart, a user\'s 20 px',
+      (tester) async {
+    tallView(tester);
+    await tester.pumpWidget(visitorShell());
+    await tester.pumpAndSettle();
+    expect(
+        tester.getTopLeft(find.text('Around the neighborhood')).dy -
+            tester.getBottomLeft(find.byType(HomeHero)).dy,
+        28);
+    expect(find.byType(HowItWorks), findsOneWidget);
+
+    await tester.pumpWidget(MaterialApp(
+        theme: appTheme(),
+        home: AppShell(
+            key: UniqueKey(),
+            marketApi: fakeMarketApi(session: growerSession))));
+    await tester.pumpAndSettle();
+    expect(
+        tester.getTopLeft(find.text('Growing tools')).dy -
+            tester.getBottomLeft(find.byType(SkyScene)).dy,
+        20);
+    expect(find.byType(HowItWorks), findsNothing);
+  });
 }

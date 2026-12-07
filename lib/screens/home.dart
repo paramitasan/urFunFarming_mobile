@@ -100,6 +100,9 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = today ?? DateTime.now();
+    final visitor = userName == null;
+    // Figma spaces the visitor's sections further apart.
+    final gap = visitor ? 28.0 : 20.0;
     return ListView(
       // The bars float over the bottom of the list.
       padding: EdgeInsets.fromLTRB(
@@ -127,18 +130,25 @@ class HomePage extends StatelessWidget {
           _TileSection(
             title: 'Growing tools',
             items: _growingTools,
+            gap: gap,
             onOpen: onOpen,
           ),
         _TileSection(
           title: 'Around the neighborhood',
           items: _neighborhood,
+          gap: gap,
           onOpen: onOpen,
         ),
         if (marketApi case final api?)
           _FreshListings(
             api: api,
+            gap: gap,
             onSeeAll: () => onOpen(AppDestination.market),
           ),
+        if (visitor) ...[
+          SizedBox(height: gap),
+          HowItWorks(onOpen: onOpen),
+        ],
       ],
     );
   }
@@ -149,11 +159,15 @@ class _TileSection extends StatelessWidget {
   const _TileSection({
     required this.title,
     required this.items,
+    required this.gap,
     required this.onOpen,
   });
 
   final String title;
   final List<HomeTileItem> items;
+
+  /// Space above the section.
+  final double gap;
   final ValueChanged<AppDestination> onOpen;
 
   static const _perRow = 3;
@@ -163,7 +177,7 @@ class _TileSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 20),
+      padding: EdgeInsets.only(top: gap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -206,9 +220,14 @@ class _TileSection extends StatelessWidget {
 
 /// Figma: Fresh from nearby rooftops. Hidden on errors or when empty.
 class _FreshListings extends StatefulWidget {
-  const _FreshListings({required this.api, required this.onSeeAll});
+  const _FreshListings({
+    required this.api,
+    required this.gap,
+    required this.onSeeAll,
+  });
 
   final MarketApi api;
+  final double gap;
   final VoidCallback onSeeAll;
 
   static const shown = 6;
@@ -247,15 +266,24 @@ class _FreshListingsState extends State<_FreshListings> {
         } else {
           return const SizedBox.shrink();
         }
-        return _ListingsSection(onSeeAll: widget.onSeeAll, cards: cards);
+        return _ListingsSection(
+          gap: widget.gap,
+          onSeeAll: widget.onSeeAll,
+          cards: cards,
+        );
       },
     );
   }
 }
 
 class _ListingsSection extends StatelessWidget {
-  const _ListingsSection({required this.onSeeAll, required this.cards});
+  const _ListingsSection({
+    required this.gap,
+    required this.onSeeAll,
+    required this.cards,
+  });
 
+  final double gap;
   final VoidCallback onSeeAll;
   final List<Widget> cards;
 
@@ -263,7 +291,7 @@ class _ListingsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(top: 20),
+      padding: EdgeInsets.only(top: gap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

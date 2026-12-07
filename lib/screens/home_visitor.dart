@@ -2,9 +2,11 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/part_of_day.dart';
+import 'package:urfunfarming_mobile/screens/app_shell.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
 import 'package:urfunfarming_mobile/widgets/sky_scene.dart';
+import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
 /// Figma: Home / Hero, the visitor's first card, on the sky for the time
 /// of day.
@@ -83,6 +85,221 @@ class HomeHero extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A section title with a muted line under it.
+class SectionHeading extends StatelessWidget {
+  const SectionHeading({super.key, required this.title, this.subtitle});
+
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child:
+              Text(title, style: AppText.h3.copyWith(color: colors.onSurface)),
+        ),
+        if (subtitle case final subtitle?) ...[
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: AppText.small.copyWith(color: colors.onSurfaceVariant),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+typedef _Step = ({
+  String title,
+  String text,
+  String icon,
+  Color color,
+  String tool,
+  AppDestination destination,
+});
+
+// Figma copy.
+const List<_Step> _steps = [
+  (
+    title: 'Add your garden',
+    text: 'Say what you planted and where: balcony, rooftop or a hydroponic '
+        'rack.',
+    icon: 'assets/icons/tile_gardens.svg',
+    color: AppColors.gardens,
+    tool: 'My gardens',
+    destination: AppDestination.gardens,
+  ),
+  (
+    title: 'Log how it grows',
+    text: 'Dated notes and photos for each plant. Keep them private or share '
+        'them.',
+    icon: 'assets/icons/tile_journal.svg',
+    color: AppColors.journal,
+    tool: 'Plant journal',
+    destination: AppDestination.journal,
+  ),
+  (
+    title: 'Follow the care plan',
+    text: 'Watering and feeding tasks, planned around the weather forecast.',
+    icon: 'assets/icons/tile_care.svg',
+    color: AppColors.care,
+    tool: 'Plant care',
+    destination: AppDestination.care,
+  ),
+  (
+    title: 'Share the harvest',
+    text: 'Post what you can’t eat. Neighbors contact you to arrange pickup.',
+    icon: 'assets/icons/tile_market.svg',
+    color: AppColors.market,
+    tool: 'Market',
+    destination: AppDestination.market,
+  ),
+];
+
+/// Figma: How it works. Each step opens the tool on its tag.
+class HowItWorks extends StatelessWidget {
+  const HowItWorks({super.key, required this.onOpen});
+
+  final ValueChanged<AppDestination> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeading(
+          title: 'How it works',
+          subtitle: 'From your first plant to sharing the harvest.',
+        ),
+        const SizedBox(height: 10),
+        Material(
+          color: colors.surfaceContainerLowest,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            side: BorderSide(color: colors.outlineVariant),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            // With the rows' own 9 px, Figma's 16/18 padding and border.
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 19),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < _steps.length; i++)
+                  _StepRow(
+                    step: _steps[i],
+                    last: i == _steps.length - 1,
+                    onTap: () => onOpen(_steps[i].destination),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Figma: Home / Step. A line joins the icons down the card.
+class _StepRow extends StatelessWidget {
+  const _StepRow({required this.step, required this.last, required this.onTap});
+
+  final _Step step;
+  final bool last;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadii.md),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Column(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: step.color,
+                      shape: BoxShape.circle,
+                    ),
+                    child:
+                        SvgIcon(step.icon, size: 22, color: colors.onSurface),
+                  ),
+                  if (!last)
+                    Expanded(
+                      child: Container(
+                        key: const ValueKey('step line'),
+                        width: 2,
+                        color: colors.outlineVariant,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  // The gap to the next step sits inside the row, so the
+                  // line runs on to the next icon.
+                  padding: EdgeInsets.only(top: 2, bottom: last ? 0 : 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        step.title,
+                        style: AppText.label.copyWith(color: colors.onSurface),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        step.text,
+                        style: AppText.caption.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        decoration: ShapeDecoration(
+                          color: colors.surface,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Text(
+                          step.tool,
+                          style: AppText.caption.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
