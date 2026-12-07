@@ -1,7 +1,6 @@
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:urfunfarming_mobile/auth/screens/profile_page.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
@@ -15,6 +14,7 @@ class ProfileMenuButton extends StatelessWidget {
     super.key,
     required this.userName,
     required this.roles,
+    required this.onProfile,
     required this.onLogOut,
   });
 
@@ -22,6 +22,9 @@ class ProfileMenuButton extends StatelessWidget {
 
   /// e.g. "Grower and buyer".
   final String roles;
+
+  /// Called after the menu closes with "Profile".
+  final VoidCallback onProfile;
 
   /// Called after the menu closes with "Log out".
   final VoidCallback onLogOut;
@@ -62,9 +65,7 @@ class ProfileMenuButton extends StatelessWidget {
 
     switch (choice) {
       case _MenuChoice.profile:
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const ProfilePage()),
-        );
+        onProfile();
       case _MenuChoice.logOut:
         onLogOut();
       case null:

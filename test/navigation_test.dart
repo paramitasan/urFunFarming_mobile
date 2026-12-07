@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:urfunfarming_mobile/auth/screens/profile_page.dart';
 import 'package:urfunfarming_mobile/care/screens/care_page.dart';
 import 'package:urfunfarming_mobile/explore/screens/explore_page.dart';
 import 'package:urfunfarming_mobile/forum/screens/forum_page.dart';
@@ -727,9 +728,10 @@ void main() {
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
       expect(find.text('Log out'), findsNothing);
-      expect(find.widgetWithText(AppBar, 'Profile'), findsOneWidget);
+      expect(find.byType(ProfilePage), findsOneWidget);
+      expect(find.text('Your profile'), findsOneWidget);
 
-      await tester.pageBack();
+      await tester.tap(find.bySemanticsLabel('Back'));
       await tester.pumpAndSettle();
       expect(find.byType(HomePage), findsOneWidget);
     });

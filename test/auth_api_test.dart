@@ -152,4 +152,34 @@ void main() {
               (e) => e.message, 'message', contains('account is ready'))));
     });
   });
+
+  test('save, password and delete are not available yet', () async {
+    var calls = 0;
+    final auth = authWith((r) async {
+      calls++;
+      return reply({});
+    });
+    final notYet = isA<MarketFailure>()
+        .having((e) => e.message, 'message', contains('not available yet'))
+        .having((e) => e.status, 'status', 501);
+
+    await expectLater(
+        auth.saveProfile(
+            displayName: 'Ayu',
+            bio: '',
+            area: '',
+            city: '',
+            phone: '',
+            email: '',
+            isGrower: true,
+            isBuyer: false),
+        throwsA(notYet));
+    await expectLater(
+        auth.changePassword(
+            oldPassword: 'a', newPassword1: 'b', newPassword2: 'b'),
+        throwsA(notYet));
+    await expectLater(auth.deleteAccount(password: 'a'), throwsA(notYet));
+    // No endpoint is guessed.
+    expect(calls, 0);
+  });
 }

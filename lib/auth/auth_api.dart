@@ -99,6 +99,37 @@ class AuthApi {
     }
   }
 
+  // The server has no endpoints for these three yet, so they fail without
+  // a request. Swap in the real calls once the website adds them.
+
+  /// Saves the profile form. Not available yet.
+  Future<void> saveProfile({
+    required String displayName,
+    required String bio,
+    required String area,
+    required String city,
+    required String phone,
+    required String email,
+    required bool isGrower,
+    required bool isBuyer,
+  }) async =>
+      throw const MarketFailure(
+          'Saving your profile is not available yet.', 501);
+
+  /// Changes the password. Not available yet.
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword1,
+    required String newPassword2,
+  }) async =>
+      throw const MarketFailure(
+          'Changing your password is not available yet.', 501);
+
+  /// Deletes the account and everything in it. Not available yet.
+  Future<void> deleteAccount({required String password}) async =>
+      throw const MarketFailure(
+          'Deleting your account is not available yet.', 501);
+
   Future<http.Response> _send(String method, String path,
       {String? token, Json? body}) async {
     final request = http.Request(method, market.origin.resolve(path))

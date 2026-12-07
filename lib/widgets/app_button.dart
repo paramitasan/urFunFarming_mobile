@@ -76,7 +76,8 @@ class AppButton extends StatelessWidget {
     return TextButton(
       onPressed: onPressed,
       style: buttonStyle,
-      child: Text(label),
+      // Centred when large text wraps it.
+      child: Text(label, textAlign: TextAlign.center),
     );
   }
 }

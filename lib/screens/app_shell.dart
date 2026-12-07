@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/auth/auth_api.dart';
 import 'package:urfunfarming_mobile/auth/screens/login_page.dart';
+import 'package:urfunfarming_mobile/auth/screens/profile_page.dart';
 import 'package:urfunfarming_mobile/auth/screens/register_page.dart';
 import 'package:urfunfarming_mobile/care/screens/care_page.dart';
 import 'package:urfunfarming_mobile/explore/screens/explore_page.dart';
@@ -119,6 +120,14 @@ class _AppShellState extends State<AppShell> {
             RegisterPage(api: _marketApi, grower: grower, buyer: buyer),
       ),
     );
+    if (mounted) setState(_readSession);
+  }
+
+  Future<void> _openProfile() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => ProfilePage(api: _marketApi)),
+    );
+    // The page may have found the session over.
     if (mounted) setState(_readSession);
   }
 
@@ -261,6 +270,7 @@ class _AppShellState extends State<AppShell> {
                       : ProfileMenuButton(
                           userName: _user?.displayName ?? _session!.name,
                           roles: _user?.roles ?? '',
+                          onProfile: _openProfile,
                           onLogOut: _logOut,
                         ),
                 ),
