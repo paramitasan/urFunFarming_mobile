@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
 import 'package:urfunfarming_mobile/widgets/floating_nav_bar.dart';
 
-/// My gardens, Plant journal, Plant care.
+/// My gardens, Plant journal, Plant care, in a slim bar above the main one.
 class GrowerToolsBar extends StatelessWidget {
   const GrowerToolsBar({
     super.key,
@@ -24,6 +24,7 @@ class GrowerToolsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FloatingNavBar(
+      slim: true,
       entries: [
         for (final (destination, label, icon) in _tools)
           NavBarEntry(

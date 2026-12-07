@@ -37,7 +37,7 @@ class BottomBars extends StatelessWidget {
           // Only paints; taps go through to the page.
           child: IgnorePointer(
             child: TweenAnimationBuilder<double>(
-              tween: Tween(end: hide ? AppNavbar.height + _gap : 0),
+              tween: Tween(end: hide ? AppNavbar.toolsHeight + _gap : 0),
               duration: _slide,
               builder: (context, top, _) => CustomPaint(
                 painter: BottomFadePainter(

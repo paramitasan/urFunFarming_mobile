@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -138,21 +139,56 @@ void main() {
         .style!
         .color!;
 
-    testWidgets('both bars have the same size and items', (tester) async {
+    testWidgets('the main bar is 64 high with 50 high items', (tester) async {
       await tester.pumpWidget(shell());
 
-      for (final bar in [MainNavBar, GrowerToolsBar]) {
-        expect(tester.getSize(find.byType(bar)).height, 64, reason: '$bar');
-        expect(
-            find.descendant(
-                of: find.byType(bar), matching: find.byType(FloatingNavBar)),
-            findsOneWidget);
+      expect(tester.getSize(find.byType(MainNavBar)).height, 64);
+      final items = find.descendant(
+          of: find.byType(MainNavBar), matching: find.byType(NavBarItem));
+      expect(items, findsNWidgets(4));
+      for (final item in tester.widgetList(items)) {
+        expect(tester.getSize(find.byWidget(item)).height, 50);
       }
-      expect(find.byType(NavBarItem), findsNWidgets(7));
-      for (final pill
-          in tester.widgetList<NavBarItem>(find.byType(NavBarItem))) {
-        expect(tester.getSize(find.byWidget(pill)).height, 50);
+      // The icon sits above the label.
+      final icon = find.descendant(
+          of: item(MainNavBar, 'Market'), matching: find.byType(SvgIcon));
+      expect(tester.getSize(icon), const Size(22, 22));
+      expect(tester.getBottomLeft(icon).dy,
+          lessThanOrEqualTo(tester.getTopLeft(mainTab('Market')).dy));
+    });
+
+    testWidgets('the grower bar is slimmer, with icons beside the labels',
+        (tester) async {
+      await tester.pumpWidget(shell());
+
+      expect(tester.getSize(find.byType(GrowerToolsBar)).height, 46);
+      expect(tester.getSize(find.byType(GrowerToolsBar)).width,
+          tester.getSize(find.byType(MainNavBar)).width);
+      for (final label in ['My gardens', 'Plant journal', 'Plant care']) {
+        final tool = item(GrowerToolsBar, label);
+        final pill =
+            find.descendant(of: tool, matching: find.byType(Material)).first;
+        expect(tester.getSize(pill).height, 36, reason: label);
+        final icon = find.descendant(of: tool, matching: find.byType(SvgIcon));
+        expect(tester.getSize(icon), const Size(16, 16), reason: label);
+        expect(tester.getTopLeft(growerTool(label)).dx,
+            tester.getTopRight(icon).dx + 6,
+            reason: label);
+        expect(tester.getCenter(icon).dy, tester.getCenter(pill).dy,
+            reason: label);
       }
+    });
+
+    testWidgets('a grower tool takes taps over the full bar height',
+        (tester) async {
+      await tester.pumpWidget(shell());
+
+      final bar = tester.getRect(find.byType(GrowerToolsBar));
+      final tool = tester.getRect(item(GrowerToolsBar, 'Plant care'));
+      expect(tool.height, 44);
+      await tester.tapAt(Offset(tool.center.dx, bar.top + 2));
+      await tester.pumpAndSettle();
+      expect(find.byType(CarePage), findsOneWidget);
     });
 
     testWidgets('the active grower tool gets the pale pill', (tester) async {
@@ -261,6 +297,27 @@ void main() {
       expect(width('Market'), greaterThan(width('Forum')));
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('labels shrink together instead of being cut off',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(shell());
+      await tester.tap(growerTool('Plant journal'));
+      await tester.pumpAndSettle();
+
+      for (final bar in [MainNavBar, GrowerToolsBar]) {
+        final labels = tester.renderObjectList<RenderParagraph>(find.descendant(
+            of: find.byType(bar), matching: find.byType(RichText)));
+        expect(labels.where((label) => label.didExceedMaxLines), isEmpty,
+            reason: '$bar');
+        expect(labels.map((label) => label.textScaler).toSet(), hasLength(1),
+            reason: '$bar');
+      }
+    });
   });
 
   group('content behind the bars', () {
@@ -330,7 +387,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(toolsHidden(tester), isTrue);
-      expect(fadeTop(tester), AppNavbar.height + 8);
+      expect(fadeTop(tester), AppNavbar.toolsHeight + 8);
       expect(tester.getTopLeft(find.byType(MainNavBar)), mainTop);
 
       await gesture.up();

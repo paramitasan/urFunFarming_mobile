@@ -57,6 +57,12 @@ class AppNavbar {
   static const pillPaddingX = 18.0;
   static const pillPaddingY = 6.0;
   static const inset = (height - pillHeight) / 2;
+
+  // The grower tools bar is slimmer, with each icon beside its label.
+  static const toolsHeight = 46.0;
+  static const toolsPillHeight = 36.0;
+  static const toolsPillPaddingX = 7.0;
+  static const toolsInset = (toolsHeight - toolsPillHeight) / 2;
 }
 
 /// Figma text styles. Add the colour with copyWith.
