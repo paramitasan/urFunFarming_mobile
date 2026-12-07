@@ -11,6 +11,7 @@ import 'package:urfunfarming_mobile/widgets/back_top_bar.dart';
 import 'package:urfunfarming_mobile/widgets/form_section.dart';
 import 'package:urfunfarming_mobile/widgets/profile_menu.dart';
 import 'package:urfunfarming_mobile/widgets/role_card.dart';
+import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
 /// The logged-in user's profile, opened from the avatar menu. Loads what
 /// GET /api/auth/me/ gives; the rest of the form starts empty.
@@ -335,7 +336,248 @@ class _ProfilePageState extends State<ProfilePage> {
       // With Cancel's 44 px tap area, Figma's 20 px gap to the next card.
       const SizedBox(height: 8),
       _PasswordCard(auth: _auth),
+      const SizedBox(height: 20),
+      _DangerZone(onDelete: _openDeleteSheet),
     ];
+  }
+
+  void _openDeleteSheet() {
+    FocusScope.of(context).unfocus();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      barrierColor: AppColors.forest.withAlpha(115), // 45%
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.lg)),
+      ),
+      builder: (_) => _DeleteSheet(auth: _auth),
+    );
+  }
+}
+
+/// Figma: Delete account (the danger zone card).
+class _DangerZone extends StatelessWidget {
+  const _DangerZone({required this.onDelete});
+
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      // With the 1 px border, Figma's 21 px to the content.
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'DANGER ZONE',
+            style: AppText.labelSmall.copyWith(color: colors.error),
+          ),
+          const SizedBox(height: 10),
+          Semantics(
+            header: true,
+            child: Text(
+              'Delete account',
+              style: AppText.h3.copyWith(color: colors.onSurface),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Permanently removes your account and everything you’ve added '
+            'to UrFunFarming. This can’t be undone.',
+            style: AppText.caption.copyWith(color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+          AppButton(
+            label: 'Delete account…',
+            onPressed: onDelete,
+            style: AppButtonStyle.dangerOutline,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Figma: Delete account sheet. Asks for the password before deleting.
+class _DeleteSheet extends StatefulWidget {
+  const _DeleteSheet({required this.auth});
+
+  final AuthApi auth;
+
+  @override
+  State<_DeleteSheet> createState() => _DeleteSheetState();
+}
+
+class _DeleteSheetState extends State<_DeleteSheet> {
+  final _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
+  String? _alert;
+
+  static const _removes = [
+    'Your profile',
+    'Your gardens and plants',
+    'Journal entries and their photos',
+    'Care tasks',
+    'Market listings',
+    'Your forum questions and answers',
+  ];
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    if (_busy) return;
+    if (_password.text.isEmpty) {
+      setState(() {
+        _error = 'This field is required.';
+        _alert = null;
+      });
+      return;
+    }
+    setState(() {
+      _error = null;
+      _alert = null;
+      _busy = true;
+    });
+    try {
+      await widget.auth.deleteAccount(password: _password.text);
+    } on MarketFailure catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _alert = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final alert = _alert;
+    return SingleChildScrollView(
+      // Above the keyboard while typing the password.
+      padding: EdgeInsets.fromLTRB(
+        24,
+        10,
+        24,
+        34 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: ShapeDecoration(
+                color: colors.outlineVariant,
+                shape: const StadiumBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Center(
+            child: Container(
+              width: 56,
+              height: 56,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.surface,
+                shape: BoxShape.circle,
+              ),
+              child: SvgIcon(
+                'assets/icons/trash.svg',
+                size: 22,
+                color: colors.error,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Semantics(
+            header: true,
+            child: Text(
+              'Delete your account?',
+              textAlign: TextAlign.center,
+              style: AppText.h2.copyWith(color: colors.onSurface),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'This permanently removes your account and everything below. '
+            'This can’t be undone.',
+            textAlign: TextAlign.center,
+            style: AppText.small.copyWith(color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(AppRadii.md),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'This removes',
+                  style: AppText.labelSmall.copyWith(color: colors.error),
+                ),
+                for (final item in _removes) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '•  $item',
+                    style: AppText.caption.copyWith(color: colors.onSurface),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          AppField(
+            label: 'Type your password to confirm',
+            controller: _password,
+            hint: 'Your current password',
+            error: _error,
+            obscure: true,
+            autofillHints: const [AutofillHints.password],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _delete(),
+          ),
+          if (alert != null) ...[
+            const SizedBox(height: 14),
+            AppAlert(alert, error: true),
+          ],
+          const SizedBox(height: 14),
+          AppButton(
+            label: _busy ? 'Deleting…' : 'Delete my account',
+            onPressed: _busy ? null : _delete,
+            style: AppButtonStyle.danger,
+            expand: true,
+          ),
+          const SizedBox(height: 10),
+          AppButton(
+            label: 'Cancel',
+            onPressed: () => Navigator.of(context).pop(),
+            style: AppButtonStyle.outline,
+            expand: true,
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -462,7 +704,8 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(21),
+      // With the 1 px border, Figma's 21 px to the content.
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(AppRadii.lg),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -304,5 +305,124 @@ void main() {
     expect(card.top - saveButton.bottom, 55);
     expect(
         tester.getSize(find.widgetWithText(TextButton, 'Cancel')).height, 44);
+  });
+
+  group('delete account', () {
+    final deleteButton = find.widgetWithText(AppButton, 'Delete account…');
+    final confirm = find.widgetWithText(AppButton, 'Delete my account');
+    final sheetTitle = find.text('Delete your account?');
+
+    Future<void> openSheet(WidgetTester tester) async {
+      await tester.ensureVisible(deleteButton);
+      await tester.pumpAndSettle();
+      await tester.tap(deleteButton);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Delete account opens the sheet', (tester) async {
+      await pumpProfile(tester, meApi(idris));
+      expect(find.text('DANGER ZONE'), findsOneWidget);
+      expect(sheetTitle, findsNothing);
+
+      await openSheet(tester);
+      expect(sheetTitle, findsOneWidget);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      for (final item in [
+        'Your profile',
+        'Your gardens and plants',
+        'Journal entries and their photos',
+        'Care tasks',
+        'Market listings',
+        'Your forum questions and answers',
+      ]) {
+        expect(find.text('•  $item'), findsOneWidget, reason: item);
+      }
+      expect(
+          tester
+              .widget<TextField>(field('Type your password to confirm'))
+              .obscureText,
+          isTrue);
+    });
+
+    testWidgets('an empty password is marked and nothing is sent',
+        (tester) async {
+      final seen = <http.Request>[];
+      await pumpProfile(tester, meApi(idris, seen: seen));
+      await openSheet(tester);
+      await tester.tap(confirm);
+      await tester.pump();
+
+      expect(find.text('This field is required.'), findsOneWidget);
+      expect(find.byType(AppAlert), findsNothing);
+      expect(seen, hasLength(1));
+    });
+
+    testWidgets('Delete my account says it is not available yet',
+        (tester) async {
+      final seen = <http.Request>[];
+      final api = meApi(idris, seen: seen);
+      await pumpProfile(tester, api);
+      await openSheet(tester);
+      await tester.enterText(
+          field('Type your password to confirm'), 'garden123');
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+
+      expect(
+          find.widgetWithText(
+              AppAlert, 'Deleting your account is not available yet.'),
+          findsOneWidget);
+      // Nothing was deleted: the sheet stays and the session is kept.
+      expect(sheetTitle, findsOneWidget);
+      expect(api.session, isNotNull);
+      expect(seen, hasLength(1));
+    });
+
+    test('the trash icon is bundled', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final svg = await rootBundle.loadString('assets/icons/trash.svg');
+      expect(svg, startsWith('<svg width="22" height="22"'));
+    });
+
+    testWidgets('Cancel closes the sheet', (tester) async {
+      await pumpProfile(tester, meApi(idris));
+      await openSheet(tester);
+      await tester.tap(find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.widgetWithText(AppButton, 'Cancel')));
+      await tester.pumpAndSettle();
+      expect(sheetTitle, findsNothing);
+      expect(find.byType(ProfilePage), findsOneWidget);
+    });
+
+    testWidgets('the sheet fits a small phone at 200% text', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+          MaterialApp(theme: appTheme(), home: ProfilePage(api: meApi(idris))));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(deleteButton, 300,
+          scrollable: find
+              .byWidgetPredicate((w) =>
+                  w is Scrollable && w.axisDirection == AxisDirection.down)
+              .first);
+      await openSheet(tester);
+      expect(sheetTitle, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('every card lines its content up 21 px in, as in Figma',
+      (tester) async {
+    await pumpProfile(tester, meApi(idris));
+    double inset(String text) =>
+        tester.getTopLeft(find.text(text)).dx - 20; // The page's padding.
+    expect(inset('Profile details'), 21);
+    expect(inset('Change password'), 21);
+    expect(inset('DANGER ZONE'), 21);
+    expect(tester.getTopLeft(find.byType(AppButton).first).dx - 20, 21);
   });
 }
