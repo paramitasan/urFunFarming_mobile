@@ -27,41 +27,57 @@ import 'package:urfunfarming_mobile/widgets/main_nav_bar.dart';
 import 'package:urfunfarming_mobile/widgets/profile_menu.dart';
 import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
-/// A marketplace API that answers every request with an empty catalog.
-MarketApi fakeMarketApi() => MarketApi(
-    Uri.parse('https://example.test'),
-    MockClient((_) async => http.Response(
-        jsonEncode({'count': 0, 'page': 1, 'pages': 1, 'results': []}), 200,
-        headers: {'content-type': 'application/json'})));
+/// A grower who also buys, already logged in.
+const growerSession = MarketSession('t', 'Muhamad Idris', true);
+
+/// Answers /api/auth/me/ for [session] and every other request with a
+/// catalog of [count] listings.
+http.Client fakeServer(MarketSession? session, int count) =>
+    MockClient((r) async => http.Response(
+        jsonEncode(r.url.path == '/api/auth/me/'
+            ? {
+                'username': 'idris',
+                'display_name': session?.name,
+                'is_grower': session?.grower,
+                'is_buyer': true,
+              }
+            : {
+                'count': count,
+                'page': 1,
+                'pages': 1,
+                'results': [
+                  for (var i = 1; i <= count; i++)
+                    {
+                      'id': 'h$i',
+                      'title': 'Harvest $i',
+                      'category': 'herbs',
+                      'price_label': 'Rp8.000',
+                      'price_unit_label': 'bunch',
+                      'status_label': 'Available',
+                      'city': 'Depok',
+                      'area': 'Beji',
+                    },
+                ],
+              }),
+        200,
+        headers: {'content-type': 'application/json'}));
+
+/// A marketplace API with an empty catalog.
+MarketApi fakeMarketApi({MarketSession? session = growerSession}) =>
+    MarketApi(Uri.parse('https://example.test'), fakeServer(session, 0),
+        session: session);
 
 /// A marketplace API with [count] listings, enough to scroll Market.
-MarketApi catalogApi(int count) => MarketApi(
-    Uri.parse('https://example.test'),
-    MockClient((_) async => http.Response(
-        jsonEncode({
-          'count': count,
-          'page': 1,
-          'pages': 1,
-          'results': [
-            for (var i = 1; i <= count; i++)
-              {
-                'id': 'h$i',
-                'title': 'Harvest $i',
-                'category': 'herbs',
-                'price_label': 'Rp8.000',
-                'price_unit_label': 'bunch',
-                'status_label': 'Available',
-                'city': 'Depok',
-                'area': 'Beji',
-              },
-          ],
-        }),
-        200,
-        headers: {'content-type': 'application/json'})));
+MarketApi catalogApi(int count, {MarketSession? session = growerSession}) =>
+    MarketApi(Uri.parse('https://example.test'), fakeServer(session, count),
+        session: session);
 
+/// The app with a logged-in grower, or a buyer when [isGrower] is false.
 Widget shell({bool isGrower = true}) => MaterialApp(
     theme: appTheme(),
-    home: AppShell(isGrower: isGrower, marketApi: fakeMarketApi()));
+    home: AppShell(
+        marketApi: fakeMarketApi(
+            session: MarketSession('t', 'Muhamad Idris', isGrower))));
 
 Finder mainTab(String label) =>
     find.descendant(of: find.byType(MainNavBar), matching: find.text(label));
@@ -141,7 +157,7 @@ void main() {
               data: MediaQuery.of(context)
                   .copyWith(textScaler: TextScaler.linear(scale)),
               child: child!),
-          home: AppShell(isGrower: true, marketApi: fakeMarketApi())));
+          home: AppShell(marketApi: fakeMarketApi())));
       await tester.pumpAndSettle();
       await tester.drag(find.byType(ListView), const Offset(0, -800));
       await tester.pumpAndSettle();
@@ -350,7 +366,7 @@ void main() {
           builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(disableAnimations: true),
               child: child!),
-          home: AppShell(isGrower: true, marketApi: fakeMarketApi())));
+          home: AppShell(marketApi: fakeMarketApi())));
       await tester.tap(mainTab('Forum'));
       await tester.pump();
       await tester.pump();
@@ -454,6 +470,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(shell());
+      // Lets the user's details load.
+      await tester.pumpAndSettle();
     }
 
     testWidgets('Home scrolls behind the bars and its end clears them',
@@ -562,8 +580,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
-          theme: appTheme(),
-          home: AppShell(isGrower: true, marketApi: catalogApi(20))));
+          theme: appTheme(), home: AppShell(marketApi: catalogApi(20))));
       await tester.tap(mainTab('Market'));
       await tester.pumpAndSettle();
       expect(find.byType(GrowerToolsBar), findsNothing);
@@ -658,7 +675,7 @@ void main() {
           builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(accessibleNavigation: true),
               child: child!),
-          home: AppShell(isGrower: true, marketApi: fakeMarketApi())));
+          home: AppShell(marketApi: fakeMarketApi())));
       await tester.drag(find.byType(ListView), const Offset(0, -200));
       await tester.pumpAndSettle();
       expect(barHidden(tester, GrowerToolsBar), isFalse);
@@ -667,6 +684,8 @@ void main() {
 
   group('avatar menu', () {
     Future<void> openMenu(WidgetTester tester) async {
+      // Lets the user's details load.
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(ProfileMenuButton));
       await tester.pumpAndSettle();
       expect(find.text('Log out'), findsOneWidget);

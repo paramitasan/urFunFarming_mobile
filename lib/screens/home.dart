@@ -64,18 +64,23 @@ class HomePage extends StatelessWidget {
     super.key,
     required this.isGrower,
     required this.onOpen,
-    this.userName = 'Muhamad Idris',
+    this.userName,
+    this.roles = '',
     this.today,
     this.marketApi,
   });
 
+  /// Shows the growing tools.
   final bool isGrower;
 
   /// Called with the tile's destination; the shell switches to it.
   final ValueChanged<AppDestination> onOpen;
 
-  // TODO: use the logged-in user's name once login exists.
-  final String userName;
+  /// The logged-in user's name; null for a visitor, who gets no greeting.
+  final String? userName;
+
+  /// e.g. "Grower and buyer", shown after the date when known.
+  final String roles;
 
   /// Date and time for the card; defaults to now (injectable for tests).
   final DateTime? today;
@@ -95,12 +100,14 @@ class HomePage extends StatelessWidget {
         24 + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        _GreetingCard(
-          period: PartOfDay.of(now),
-          name: userName,
-          meta: '${_formatDate(now)} · '
-              '${isGrower ? 'Grower and buyer' : 'Buyer'}',
-        ),
+        if (userName case final name?)
+          _GreetingCard(
+            period: PartOfDay.of(now),
+            name: name,
+            meta: roles.isEmpty
+                ? _formatDate(now)
+                : '${_formatDate(now)} · $roles',
+          ),
         if (isGrower)
           _TileSection(
             title: 'Growing tools',

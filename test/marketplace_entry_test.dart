@@ -24,8 +24,8 @@ void main() {
           jsonEncode({'count': 0, 'page': 1, 'pages': 1, 'results': []}), 200,
           headers: {'content-type': 'application/json'});
     }));
-    await tester.pumpWidget(MaterialApp(
-        theme: appTheme(), home: AppShell(isGrower: true, marketApi: api)));
+    await tester.pumpWidget(
+        MaterialApp(theme: appTheme(), home: AppShell(marketApi: api)));
     Finder tab(String label) => find.descendant(
         of: find.byType(MainNavBar), matching: find.text(label));
     await tester.pumpAndSettle();
@@ -60,10 +60,8 @@ void main() {
     await tester.tap(tab('Home'));
     await tester.pumpAndSettle();
     expect(find.byType(MarketScreen), findsNothing);
-    expect(
-        find.textContaining(
-            RegExp(r'^Good (morning|afternoon|evening|night),$')),
-        findsOneWidget);
+    // Back on Home, as a visitor.
+    expect(find.text('Around the neighborhood'), findsOneWidget);
     expect(find.byType(AppBar), findsOneWidget);
   });
 }

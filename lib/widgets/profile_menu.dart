@@ -189,16 +189,17 @@ class _MenuCard extends StatelessWidget {
                           style:
                               AppText.label.copyWith(color: colors.onSurface),
                         ),
-                        Text(
-                          roles,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 16 / 12,
-                            color: colors.onSurfaceVariant,
+                        if (roles.isNotEmpty)
+                          Text(
+                            roles,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 16 / 12,
+                              color: colors.onSurfaceVariant,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

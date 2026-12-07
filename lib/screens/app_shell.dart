@@ -2,21 +2,20 @@ import 'dart:math' as math;
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:urfunfarming_mobile/auth/auth_api.dart';
 import 'package:urfunfarming_mobile/care/screens/care_page.dart';
-import 'package:urfunfarming_mobile/config.dart';
 import 'package:urfunfarming_mobile/explore/screens/explore_page.dart';
 import 'package:urfunfarming_mobile/forum/screens/forum_page.dart';
 import 'package:urfunfarming_mobile/gardens/screens/gardens_page.dart';
 import 'package:urfunfarming_mobile/journal/screens/journal_page.dart';
+import 'package:urfunfarming_mobile/marketplace/forms.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/marketplace/market_bootstrap.dart';
 import 'package:urfunfarming_mobile/marketplace/market_screen.dart';
 import 'package:urfunfarming_mobile/screens/home.dart';
+import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/bottom_bars.dart';
 import 'package:urfunfarming_mobile/widgets/profile_menu.dart';
-
-// TODO: replace with the logged-in user once login exists.
-const sampleUserName = 'Muhamad Idris';
 
 /// Every page the shell can show. The first four are main-bar tabs; the
 /// last three are grower tools.
@@ -39,13 +38,11 @@ enum AppDestination {
 /// The app frame: app bar on top, the floating bottom bar(s), and the page
 /// for the current destination in between.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.isGrower = previewAsGrower, this.marketApi});
-
-  /// Growers also get the grower tools (gardens, journal, care).
-  final bool isGrower;
+  const AppShell({super.key, this.marketApi});
 
   /// Marketplace API to use. When null the shell creates its own with
-  /// createMarketApi() and closes it on dispose (tests pass a mock).
+  /// createMarketApi() and closes it on dispose (tests pass a mock). Its
+  /// session says who is logged in, for the whole app.
   final MarketApi? marketApi;
 
   @override
@@ -61,11 +58,58 @@ class _AppShellState extends State<AppShell> {
   // Scrolling this far down hides the top bar; this far up shows it.
   static const _scrollToToggle = 12.0;
 
-  // One marketplace API for the whole app, created the first time Market
-  // opens, so the saved sign-in survives switching tabs.
+  // One marketplace API for the whole app, so a sign-in on any page counts
+  // everywhere.
   MarketApi? _ownedMarketApi;
   MarketApi get _marketApi =>
       widget.marketApi ?? (_ownedMarketApi ??= createMarketApi());
+  late final _auth = AuthApi(_marketApi);
+
+  // The session as last read, and the user it belongs to once loaded.
+  MarketSession? _session;
+  AuthUser? _user;
+
+  bool get _visitor => _session == null;
+  bool get _grower => _user?.isGrower ?? _session?.grower ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    _readSession();
+  }
+
+  // The Market tab can sign in or out on its own, so the shell reads the
+  // session again on every page change.
+  void _readSession() {
+    final session = _marketApi.session;
+    if (session?.token == _session?.token) {
+      _session = session;
+      return;
+    }
+    _session = session;
+    _user = null;
+    if (session != null) _loadUser(session.token);
+  }
+
+  Future<void> _loadUser(String token) async {
+    try {
+      final user = await _auth.me();
+      if (!mounted || _session?.token != token) return;
+      setState(() => _user = user);
+    } on MarketFailure {
+      // A rejected token was dropped from the session; otherwise the name
+      // from the session is enough until the next try.
+      if (mounted) setState(_readSession);
+    }
+  }
+
+  Future<void> _logIn() async {
+    // The marketplace's sign-in page until the app has its own.
+    await Navigator.of(context).push(
+      MaterialPageRoute<bool>(builder: (_) => SignInPage(_marketApi)),
+    );
+    if (mounted) setState(_readSession);
+  }
 
   @override
   void dispose() {
@@ -79,6 +123,7 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       _current = destination;
       _barHidden = false;
+      _readSession();
     });
   }
 
@@ -97,8 +142,8 @@ class _AppShellState extends State<AppShell> {
           math.max(pixels, metrics.minScrollExtent),
           metrics.maxScrollExtent,
         );
-    final delta = inside(metrics.pixels) -
-        inside(metrics.pixels - (n.scrollDelta ?? 0));
+    final delta =
+        inside(metrics.pixels) - inside(metrics.pixels - (n.scrollDelta ?? 0));
     if (delta == 0) return false;
     if (delta.sign != _drift.sign) _drift = 0;
     _drift += delta;
@@ -127,9 +172,10 @@ class _AppShellState extends State<AppShell> {
   Widget _page() {
     return switch (_current) {
       AppDestination.home => HomePage(
-          isGrower: widget.isGrower,
+          isGrower: _visitor || _grower,
           onOpen: _select,
-          userName: sampleUserName,
+          userName: _visitor ? null : _user?.displayName ?? _session!.name,
+          roles: _user?.roles ?? '',
           marketApi: _marketApi,
         ),
       AppDestination.market => MarketScreen(api: _marketApi),
@@ -160,10 +206,12 @@ class _AppShellState extends State<AppShell> {
               actions: [
                 Padding(
                   padding: const EdgeInsets.only(right: 20),
-                  child: ProfileMenuButton(
-                    userName: sampleUserName,
-                    roles: widget.isGrower ? 'Grower and buyer' : 'Buyer',
-                  ),
+                  child: _visitor
+                      ? _LogInButton(onPressed: _logIn)
+                      : ProfileMenuButton(
+                          userName: _user?.displayName ?? _session!.name,
+                          roles: _user?.roles ?? '',
+                        ),
                 ),
               ],
             ),
@@ -177,9 +225,39 @@ class _AppShellState extends State<AppShell> {
       bottomNavigationBar: BottomBars(
         current: _current,
         onSelect: _select,
-        showTools: widget.isGrower && _current.inHomeSection,
+        // Visitors see the grower tools too; a buyer who does not grow
+        // does not.
+        showTools: (_visitor || _grower) && _current.inHomeSection,
         hidden: _barHidden,
       ),
+    );
+  }
+}
+
+/// Figma: App bar, Auth=Visitor.
+class _LogInButton extends StatelessWidget {
+  const _LogInButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        shape: const StadiumBorder(),
+        side: BorderSide(color: colors.outline, width: 1.5),
+        backgroundColor: colors.surfaceContainerLowest,
+        foregroundColor: colors.onSurface,
+        // Merged so the label keeps the theme's Poppins.
+        textStyle:
+            Theme.of(context).textTheme.labelLarge!.merge(AppText.button),
+      ),
+      child: const Text('Log in'),
     );
   }
 }

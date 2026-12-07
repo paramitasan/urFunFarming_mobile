@@ -128,7 +128,6 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: appTheme(),
       home: AppShell(
-        isGrower: true,
         marketApi: apiWith((_) async {
           catalogCalls++;
           return catalogOf(3);

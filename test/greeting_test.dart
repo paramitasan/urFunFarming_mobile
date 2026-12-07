@@ -14,7 +14,13 @@ Future<void> pumpHome(WidgetTester tester, DateTime today) =>
     tester.pumpWidget(MaterialApp(
       theme: appTheme(),
       home: Scaffold(
-        body: HomePage(isGrower: true, onOpen: (_) {}, today: today),
+        body: HomePage(
+          isGrower: true,
+          onOpen: (_) {},
+          userName: 'Muhamad Idris',
+          roles: 'Grower and buyer',
+          today: today,
+        ),
       ),
     ));
 
