@@ -11,8 +11,7 @@ import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/marketplace/market_bootstrap.dart';
 import 'package:urfunfarming_mobile/marketplace/market_screen.dart';
 import 'package:urfunfarming_mobile/screens/home.dart';
-import 'package:urfunfarming_mobile/widgets/grower_tools_bar.dart';
-import 'package:urfunfarming_mobile/widgets/main_nav_bar.dart';
+import 'package:urfunfarming_mobile/widgets/bottom_bars.dart';
 import 'package:urfunfarming_mobile/widgets/profile_menu.dart';
 
 // TODO: replace with the logged-in user once login exists.
@@ -91,10 +90,8 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // extendBody stays false: the body ends above the bars, so the bars
-      // never cover page content (the space below the body is the bars'
-      // height, which the Scaffold works out from bottomNavigationBar).
-      extendBody: false,
+      // Pages scroll behind the bars.
+      extendBody: true,
       // MarketScreen brings its own Scaffold and app bar (with Sign in /
       // Sign out), so the shell hides its app bar there to avoid two bars.
       appBar: _current == AppDestination.market
@@ -117,22 +114,10 @@ class _AppShellState extends State<AppShell> {
               ],
             ),
       body: KeyedSubtree(key: ValueKey(_current), child: _page()),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.only(bottom: 12),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.isGrower && _current.inHomeSection) ...[
-                GrowerToolsBar(current: _current, onSelect: _select),
-                const SizedBox(height: 8),
-              ],
-              MainNavBar(current: _current, onSelect: _select),
-            ],
-          ),
-        ),
+      bottomNavigationBar: BottomBars(
+        current: _current,
+        onSelect: _select,
+        showTools: widget.isGrower && _current.inHomeSection,
       ),
     );
   }

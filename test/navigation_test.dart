@@ -16,8 +16,10 @@ import 'package:urfunfarming_mobile/marketplace/market_screen.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
 import 'package:urfunfarming_mobile/screens/home.dart';
 import 'package:urfunfarming_mobile/theme.dart';
+import 'package:urfunfarming_mobile/widgets/bottom_bars.dart';
 import 'package:urfunfarming_mobile/widgets/floating_nav_bar.dart';
 import 'package:urfunfarming_mobile/widgets/grower_tools_bar.dart';
+import 'package:urfunfarming_mobile/widgets/home_tile.dart';
 import 'package:urfunfarming_mobile/widgets/main_nav_bar.dart';
 import 'package:urfunfarming_mobile/widgets/profile_menu.dart';
 import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
@@ -255,6 +257,44 @@ void main() {
       expect(width('Explore'), greaterThan(width('Home')));
       expect(width('Market'), greaterThan(width('Forum')));
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('content behind the bars', () {
+    Future<void> phone(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(shell());
+    }
+
+    testWidgets('Home scrolls behind the bars and its end clears the fade',
+        (tester) async {
+      await phone(tester);
+      expect(tester.getBottomLeft(find.byType(ListView)).dy, 667);
+
+      await tester.drag(find.byType(ListView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      final lastTile = find.byType(HomeTile).last;
+      final fadeTop = tester.getTopLeft(find.byType(GrowerToolsBar)).dy -
+          BottomBars.fadeHeight;
+      expect(tester.getBottomLeft(lastTile).dy, lessThanOrEqualTo(fadeTop));
+    });
+
+    testWidgets('the fade lets taps through to the page', (tester) async {
+      await phone(tester);
+      final tile = find.byType(HomeTile).last;
+      final inFade = tester.getTopLeft(find.byType(GrowerToolsBar)).dy - 30;
+      expect(tester.getCenter(tile).dy, greaterThan(inFade));
+      final position =
+          tester.state<ScrollableState>(find.byType(Scrollable)).position;
+      position.jumpTo(position.pixels + tester.getCenter(tile).dy - inFade);
+      await tester.pump();
+
+      final point = tester.getCenter(tile);
+      expect(point.dy, closeTo(inFade, 1));
+      final hits = tester.hitTestOnBinding(point).path.map((e) => e.target);
+      expect(hits, contains(tester.renderObject(tile)));
     });
   });
 
