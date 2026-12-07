@@ -3,6 +3,7 @@ import 'dart:math' as math;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/auth/auth_api.dart';
+import 'package:urfunfarming_mobile/auth/login_sheet.dart';
 import 'package:urfunfarming_mobile/auth/screens/login_page.dart';
 import 'package:urfunfarming_mobile/auth/screens/profile_page.dart';
 import 'package:urfunfarming_mobile/auth/screens/register_page.dart';
@@ -308,7 +309,12 @@ class _AppShellState extends State<AppShell> {
         onNotification: _onMetrics,
         child: NotificationListener<ScrollNotification>(
           onNotification: _onScroll,
-          child: _body(),
+          // Lets any page ask a visitor to log in (requireLogin).
+          child: LoginGate(
+            api: _marketApi,
+            onSessionChange: _syncSession,
+            child: _body(),
+          ),
         ),
       ),
       bottomNavigationBar: BottomBars(
