@@ -93,6 +93,16 @@ void main() {
     expect(find.text('Public profiles are not available yet.'), findsOneWidget);
   });
 
+  testWidgets('a reply without a name still shows the page', (tester) async {
+    await pumpProfile(tester, meApi({}));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Your profile'), findsOneWidget);
+    expect(find.text('@'), findsOneWidget);
+    expect(
+        find.widgetWithText(AppButton, 'View public profile'), findsOneWidget);
+  });
+
   testWidgets('an ended session shows the error and can retry', (tester) async {
     final api = meApi({'detail': 'Invalid token.'}, status: 401);
     await pumpProfile(tester, api);

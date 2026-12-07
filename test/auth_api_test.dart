@@ -153,6 +153,27 @@ void main() {
     });
   });
 
+  test('a log in reply without a token after sign-up is a readable error',
+      () async {
+    final auth = authWith(
+        (r) async => r.url.path == '/api/auth/register/'
+            ? reply({'username': 'ayu'}, 201)
+            : reply({'username': 'ayu'}),
+        session: null);
+    await expectLater(
+        auth.register(
+          displayName: 'Ayu Lestari',
+          username: 'ayu',
+          password1: 'garden123',
+          password2: 'garden123',
+          isGrower: true,
+          isBuyer: false,
+        ),
+        throwsA(isA<MarketFailure>().having(
+            (e) => e.message, 'message', contains('account is ready'))));
+    expect(auth.market.session, isNull);
+  });
+
   test('save, password and delete are not available yet', () async {
     var calls = 0;
     final auth = authWith((r) async {

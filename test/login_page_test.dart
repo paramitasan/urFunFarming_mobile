@@ -80,6 +80,30 @@ void main() {
     expect(results, isEmpty);
   });
 
+  for (final (name, body) in [
+    ('no token', {'username': 'ayu'}),
+    ('no name', {'token': 'tok', 'username': null, 'display_name': null}),
+  ]) {
+    testWidgets('a reply with $name shows an error and keeps the form usable',
+        (tester) async {
+      final api = apiWith((r) async => reply(body));
+      final results = await openLogin(tester, api);
+      await tester.enterText(field('Username'), 'ayu');
+      await tester.enterText(field('Password'), 'garden123');
+      await tester.tap(logInButton);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+          find.widgetWithText(
+              AppAlert, 'The server sent an unexpected reply. Try again.'),
+          findsOneWidget);
+      expect(tester.widget<AppButton>(logInButton).onPressed, isNotNull);
+      expect(api.session, isNull);
+      expect(results, isEmpty);
+    });
+  }
+
   testWidgets('empty fields are marked and nothing is sent', (tester) async {
     var calls = 0;
     await openLogin(tester, apiWith((r) async {

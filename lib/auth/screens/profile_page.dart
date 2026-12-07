@@ -723,17 +723,21 @@ class _SummaryCard extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               padding: const EdgeInsets.all(12),
-              // Shrinks with large text so it stays inside the circle.
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  initialsOf(user.displayName),
-                  style: AppText.h2.copyWith(
-                    letterSpacing: 0,
-                    color: colors.onPrimary,
-                  ),
-                ),
-              ),
+              // Shrinks with large text so it stays inside the circle. Left
+              // out without a name: FittedBox cannot lay out empty text on
+              // Flutter 3.24.5.
+              child: initialsOf(user.displayName).isEmpty
+                  ? null
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        initialsOf(user.displayName),
+                        style: AppText.h2.copyWith(
+                          letterSpacing: 0,
+                          color: colors.onPrimary,
+                        ),
+                      ),
+                    ),
             ),
           ),
           const SizedBox(height: 8),

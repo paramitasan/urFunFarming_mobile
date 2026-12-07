@@ -93,7 +93,8 @@ class AuthApi {
     _json(response);
     try {
       await market.login(username, password1);
-    } on MarketFailure {
+    } catch (_) {
+      // A failure, or a reply without a token.
       throw const MarketFailure(
           'Your account is ready, but logging in failed. Log in to continue.');
     }

@@ -63,6 +63,14 @@ class _LoginPageState extends State<LoginPage> {
           _busy = false;
         });
       }
+    } catch (_) {
+      // A reply without a token or a name; keep the form usable.
+      if (mounted) {
+        setState(() {
+          _error = 'The server sent an unexpected reply. Try again.';
+          _busy = false;
+        });
+      }
     }
   }
 
