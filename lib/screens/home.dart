@@ -149,6 +149,7 @@ class HomePage extends StatelessWidget {
             gap: gap,
             onOpen: onOpen,
           ),
+        if (!visitor)
         _TileSection(
           title: 'Around the neighborhood',
           items: _neighborhood,
