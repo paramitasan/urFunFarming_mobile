@@ -5,6 +5,7 @@ import 'package:urfunfarming_mobile/marketplace/listing_detail.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/part_of_day.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
+import 'package:urfunfarming_mobile/screens/forum_preview.dart';
 import 'package:urfunfarming_mobile/screens/home_visitor.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/home_tile.dart';
@@ -148,6 +149,12 @@ class HomePage extends StatelessWidget {
         if (visitor) ...[
           SizedBox(height: gap),
           HowItWorks(onOpen: onOpen),
+          if (marketApi case final api?)
+            ForumPreview(
+              api: api,
+              gap: gap,
+              onSeeAll: () => onOpen(AppDestination.forum),
+            ),
         ],
       ],
     );
@@ -289,36 +296,14 @@ class _ListingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.only(top: gap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Fresh from nearby rooftops',
-                  style: AppText.h3.copyWith(color: colors.onSurface),
-                ),
-              ),
-              const SizedBox(width: 8),
-              TextButton(
-                onPressed: onSeeAll,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.onSurfaceVariant,
-                  textStyle: Theme.of(context)
-                      .textTheme
-                      .labelLarge!
-                      .merge(AppText.labelSmall),
-                  minimumSize: Size.zero,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text('See all'),
-              ),
-            ],
+          SectionHeading(
+            title: 'Fresh from nearby rooftops',
+            onSeeAll: onSeeAll,
           ),
           const SizedBox(height: 10),
           SingleChildScrollView(

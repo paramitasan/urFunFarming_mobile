@@ -91,24 +91,53 @@ class HomeHero extends StatelessWidget {
   }
 }
 
-/// A section title with a muted line under it.
+/// A section title with an optional muted line under it and a "See all"
+/// link beside it.
 class SectionHeading extends StatelessWidget {
-  const SectionHeading({super.key, required this.title, this.subtitle});
+  const SectionHeading({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.onSeeAll,
+  });
 
   final String title;
   final String? subtitle;
+  final VoidCallback? onSeeAll;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final heading = Semantics(
+      header: true,
+      child: Text(title, style: AppText.h3.copyWith(color: colors.onSurface)),
+    );
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child:
-              Text(title, style: AppText.h3.copyWith(color: colors.onSurface)),
-        ),
+        if (onSeeAll case final onSeeAll?)
+          Row(
+            children: [
+              Expanded(child: heading),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: onSeeAll,
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.onSurfaceVariant,
+                  textStyle: Theme.of(context)
+                      .textTheme
+                      .labelLarge!
+                      .merge(AppText.labelSmall),
+                  minimumSize: Size.zero,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('See all'),
+              ),
+            ],
+          )
+        else
+          heading,
         if (subtitle case final subtitle?) ...[
           const SizedBox(height: 2),
           Text(
