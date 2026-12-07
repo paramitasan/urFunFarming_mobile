@@ -5,6 +5,7 @@ import 'package:urfunfarming_mobile/marketplace/listing_detail.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/part_of_day.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
+import 'package:urfunfarming_mobile/screens/home_visitor.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/home_tile.dart';
 import 'package:urfunfarming_mobile/widgets/listing_card.dart';
@@ -58,12 +59,17 @@ const _neighborhood = [
   ),
 ];
 
-/// The Home tab: greeting card and tiles that open every module.
+/// Opens the sign-up page with these roles ticked.
+typedef CreateAccount = void Function({bool grower, bool buyer});
+
+/// The Home tab: greeting card and tiles that open every module. A visitor
+/// gets the landing page's hero instead of the greeting.
 class HomePage extends StatelessWidget {
   const HomePage({
     super.key,
     required this.isGrower,
     required this.onOpen,
+    this.onCreateAccount,
     this.userName,
     this.roles = '',
     this.today,
@@ -76,7 +82,10 @@ class HomePage extends StatelessWidget {
   /// Called with the tile's destination; the shell switches to it.
   final ValueChanged<AppDestination> onOpen;
 
-  /// The logged-in user's name; null for a visitor, who gets no greeting.
+  /// Called from the visitor's sign-up buttons.
+  final CreateAccount? onCreateAccount;
+
+  /// The logged-in user's name; null for a visitor, who gets the hero.
   final String? userName;
 
   /// e.g. "Grower and buyer", shown after the date when known.
@@ -107,6 +116,12 @@ class HomePage extends StatelessWidget {
             meta: roles.isEmpty
                 ? _formatDate(now)
                 : '${_formatDate(now)} · $roles',
+          )
+        else
+          HomeHero(
+            period: PartOfDay.of(now),
+            onStartGrowing: () => onCreateAccount?.call(),
+            onBrowseMarket: () => onOpen(AppDestination.market),
           ),
         if (isGrower)
           _TileSection(

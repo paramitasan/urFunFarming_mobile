@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/auth/auth_api.dart';
 import 'package:urfunfarming_mobile/auth/screens/login_page.dart';
+import 'package:urfunfarming_mobile/auth/screens/register_page.dart';
 import 'package:urfunfarming_mobile/care/screens/care_page.dart';
 import 'package:urfunfarming_mobile/explore/screens/explore_page.dart';
 import 'package:urfunfarming_mobile/forum/screens/forum_page.dart';
@@ -111,6 +112,16 @@ class _AppShellState extends State<AppShell> {
     if (mounted) setState(_readSession);
   }
 
+  Future<void> _createAccount({bool grower = false, bool buyer = false}) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) =>
+            RegisterPage(api: _marketApi, grower: grower, buyer: buyer),
+      ),
+    );
+    if (mounted) setState(_readSession);
+  }
+
   // Back to a visitor on Home. The session is gone even when the server
   // cannot be reached.
   Future<void> _logOut() async {
@@ -189,8 +200,10 @@ class _AppShellState extends State<AppShell> {
   Widget _page() {
     return switch (_current) {
       AppDestination.home => HomePage(
-          isGrower: _visitor || _grower,
+          // Visitors get the hero instead of the growing tools.
+          isGrower: _grower,
           onOpen: _select,
+          onCreateAccount: _createAccount,
           userName: _visitor ? null : _user?.displayName ?? _session!.name,
           roles: _user?.roles ?? '',
           marketApi: _marketApi,

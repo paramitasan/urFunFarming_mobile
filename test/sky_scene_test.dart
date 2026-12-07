@@ -8,16 +8,31 @@ import 'package:urfunfarming_mobile/part_of_day.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/sky_scene.dart';
 
-Future<void> pumpScene(WidgetTester tester, PartOfDay period) =>
+Future<void> pumpScene(WidgetTester tester, PartOfDay period,
+        {bool hero = false}) =>
     tester.pumpWidget(MaterialApp(
       home: Center(
         child: SizedBox(
           width: 350,
-          height: 176,
-          child: SkyScene(period: period),
+          height: hero ? 373 : 176,
+          child:
+              hero ? SkyScene.hero(period: period) : SkyScene(period: period),
         ),
       ),
     ));
+
+/// Figma x/y of the item in the scene.
+Offset fromTopLeft(WidgetTester tester, String key) =>
+    tester.getTopLeft(find.byKey(ValueKey(key))) -
+    tester.getTopLeft(find.byType(SkyScene));
+
+/// Where the item is drawn: later ones cover earlier ones.
+int layer(WidgetTester tester, String key) => tester
+    .widget<Stack>(find
+        .descendant(of: find.byType(SkyScene), matching: find.byType(Stack))
+        .first)
+    .children
+    .indexWhere((c) => c.key == ValueKey(key));
 
 /// Gap from the scene's top right corner to the item's, like Figma.
 Offset fromTopRight(WidgetTester tester, String key) {
@@ -102,6 +117,37 @@ void main() {
       final scene = tester.getRect(find.byType(SkyScene));
       expect(tester.getRect(find.byType(SvgPicture)),
           Rect.fromLTWH(scene.left, scene.bottom - 112, 350, 112));
+    });
+  }
+
+  // Figma: Home / Hero, 350 x 373, skyline at y261.
+  for (final (period, sunOrMoon, cloud) in [
+    (PartOfDay.morning, const Offset(290, 42), const Offset(250, 247)),
+    (PartOfDay.afternoon, const Offset(292, 12), const Offset(250, 247)),
+    (PartOfDay.evening, const Offset(276, 242), const Offset(206, 246)),
+    (PartOfDay.night, const Offset(296, 20), const Offset(250, 247)),
+  ]) {
+    testWidgets('the ${period.name} hero sky matches Figma', (tester) async {
+      await pumpScene(tester, period, hero: true);
+      final night = period == PartOfDay.night;
+      expect(fromTopLeft(tester, night ? 'moon' : 'sun'), sunOrMoon);
+      expect(fromTopLeft(tester, 'cloud'), cloud);
+      expect(
+          tester.getRect(find.byKey(const ValueKey('skyline'))),
+          const Rect.fromLTWH(0, 261, 350, 112)
+              .shift(tester.getTopLeft(find.byType(SkyScene))));
+      // The cloud sits on the buildings; the evening sun sets behind them.
+      expect(layer(tester, 'cloud'), greaterThan(layer(tester, 'skyline')));
+      if (period == PartOfDay.evening) {
+        expect(layer(tester, 'sun'), lessThan(layer(tester, 'skyline')));
+      }
+      if (night) {
+        expect(
+            find.descendant(
+                of: find.byKey(const ValueKey('stars')),
+                matching: find.byType(Container)),
+            findsNWidgets(11));
+      }
     });
   }
 
