@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
 import 'package:urfunfarming_mobile/widgets/floating_nav_bar.dart';
 
-/// Home, Market, Forum, Explore.
+/// Home, Market, Forum, Explore. Home stays active on the grower tools.
 class MainNavBar extends StatelessWidget {
   const MainNavBar({super.key, required this.current, required this.onSelect});
 
@@ -20,13 +20,14 @@ class MainNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final active = current.inHomeSection ? AppDestination.home : current;
     return FloatingNavBar(
       entries: [
         for (final (destination, label, icon) in _tabs)
           NavBarEntry(
             label: label,
             icon: icon,
-            selected: destination == current,
+            selected: destination == active,
             onTap: () => onSelect(destination),
           ),
       ],

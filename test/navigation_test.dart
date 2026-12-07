@@ -164,6 +164,52 @@ void main() {
       expect(labelColor(tester, GrowerToolsBar, 'Plant care'), AppColors.muted);
     });
 
+    testWidgets('the grower bar shows only in the Home section',
+        (tester) async {
+      await tester.pumpWidget(shell());
+
+      for (final (label, shown) in [
+        ('Market', false),
+        ('Forum', false),
+        ('Explore', false),
+        ('Home', true),
+      ]) {
+        await tester.tap(mainTab(label));
+        await tester.pumpAndSettle();
+        expect(
+            find.byType(GrowerToolsBar), shown ? findsOneWidget : findsNothing,
+            reason: label);
+      }
+      for (final tool in ['My gardens', 'Plant journal', 'Plant care']) {
+        await tester.tap(growerTool(tool));
+        await tester.pumpAndSettle();
+        expect(find.byType(GrowerToolsBar), findsOneWidget, reason: tool);
+      }
+    });
+
+    testWidgets('Home stays active on the grower tools', (tester) async {
+      await tester.pumpWidget(shell());
+
+      // On Home itself no grower tool is active.
+      for (final tool in ['My gardens', 'Plant journal', 'Plant care']) {
+        expect(pillFill(tester, GrowerToolsBar, tool), Colors.transparent);
+      }
+      expect(pillFill(tester, MainNavBar, 'Home'), AppColors.navActive);
+
+      for (final tool in ['My gardens', 'Plant journal', 'Plant care']) {
+        await tester.tap(growerTool(tool));
+        await tester.pumpAndSettle();
+        expect(pillFill(tester, MainNavBar, 'Home'), AppColors.navActive,
+            reason: tool);
+        expect(pillFill(tester, GrowerToolsBar, tool), AppColors.navActive);
+      }
+
+      await tester.tap(mainTab('Market'));
+      await tester.pumpAndSettle();
+      expect(pillFill(tester, MainNavBar, 'Home'), Colors.transparent);
+      expect(pillFill(tester, MainNavBar, 'Market'), AppColors.navActive);
+    });
+
     testWidgets('a pressed item gets the pale pressed fill', (tester) async {
       await tester.pumpWidget(shell());
       final gesture = await tester

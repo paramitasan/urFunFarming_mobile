@@ -20,7 +20,21 @@ const sampleUserName = 'Muhamad Idris';
 
 /// Every page the shell can show. The first four are main-bar tabs; the
 /// last three are grower tools.
-enum AppDestination { home, market, forum, explore, gardens, journal, care }
+enum AppDestination {
+  home,
+  market,
+  forum,
+  explore,
+  gardens,
+  journal,
+  care;
+
+  /// Home and the grower tools.
+  bool get inHomeSection => switch (this) {
+        home || gardens || journal || care => true,
+        market || forum || explore => false,
+      };
+}
 
 /// The app frame: app bar on top, the floating bottom bar(s), and the page
 /// for the current destination in between.
@@ -111,7 +125,7 @@ class _AppShellState extends State<AppShell> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (widget.isGrower) ...[
+              if (widget.isGrower && _current.inHomeSection) ...[
                 GrowerToolsBar(current: _current, onSelect: _select),
                 const SizedBox(height: 8),
               ],

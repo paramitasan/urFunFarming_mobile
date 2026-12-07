@@ -35,8 +35,9 @@ void main() {
     expect(find.text('Search harvests'), findsOneWidget);
     expect(paths, ['/api/marketplace/listings/']);
     expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byType(GrowerToolsBar), findsNothing);
     expect(tester.getBottomLeft(find.byType(MarketScreen)).dy,
-        lessThanOrEqualTo(tester.getTopLeft(find.byType(GrowerToolsBar)).dy));
+        lessThanOrEqualTo(tester.getTopLeft(find.byType(MainNavBar)).dy));
 
     await tester.tap(tab('Home'));
     await tester.pumpAndSettle();
