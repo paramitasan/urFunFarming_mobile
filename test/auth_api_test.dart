@@ -174,33 +174,202 @@ void main() {
     expect(auth.market.session, isNull);
   });
 
-  test('save, password and delete are not available yet', () async {
-    var calls = 0;
-    final auth = authWith((r) async {
-      calls++;
-      return reply({});
-    });
-    final notYet = isA<MarketFailure>()
-        .having((e) => e.message, 'message', contains('not available yet'))
-        .having((e) => e.status, 'status', 501);
+  group('profile', () {
+    const ayu = {
+      'username': 'ayu',
+      'display_name': 'Ayu Lestari',
+      'bio': 'Chillies on a balcony.',
+      'phone': '+62 812 0000 0000',
+      'contact_email': 'ayu@example.com',
+      'is_grower': true,
+      'is_buyer': false,
+      'location': '31.74.01.1001',
+      'area': 'Tebet',
+      'city': 'Jakarta Selatan',
+    };
 
-    await expectLater(
-        auth.saveProfile(
-            displayName: 'Ayu',
-            bio: '',
-            area: '',
-            city: '',
-            phone: '',
-            email: '',
-            isGrower: true,
-            isBuyer: false),
-        throwsA(notYet));
-    await expectLater(
-        auth.changePassword(
-            oldPassword: 'a', newPassword1: 'b', newPassword2: 'b'),
-        throwsA(notYet));
-    await expectLater(auth.deleteAccount(password: 'a'), throwsA(notYet));
-    // No endpoint is guessed.
-    expect(calls, 0);
+    test('loads every field with the token', () async {
+      final requests = <http.Request>[];
+      final auth = authWith((r) async {
+        requests.add(r);
+        return reply(ayu);
+      });
+      final profile = await auth.profile();
+      expect(profile.bio, 'Chillies on a balcony.');
+      expect(profile.email, 'ayu@example.com');
+      expect(profile.location, '31.74.01.1001');
+      expect(profile.place, 'Tebet, Jakarta Selatan');
+      expect(profile.user.roles, 'Grower');
+      expect(requests.single.method, 'GET');
+      expect(requests.single.url.path, '/api/auth/profile/');
+      expect(requests.single.headers['Authorization'], 'Token abc');
+    });
+
+    test('no area gives an empty place', () {
+      expect(AccountProfile.fromJson(const {'username': 'u'}).place, '');
+    });
+
+    Future<AccountProfile> save(AuthApi auth) => auth.saveProfile(
+          displayName: ' Ayu L ',
+          bio: ' Chillies. ',
+          location: '',
+          phone: '',
+          email: ' ayu@example.com ',
+          isGrower: false,
+          isBuyer: true,
+        );
+
+    test('save sends the form and updates the session', () async {
+      final requests = <http.Request>[];
+      final auth = authWith((r) async {
+        requests.add(r);
+        return reply({
+          ...ayu,
+          'display_name': 'Ayu L',
+          'is_grower': false,
+          'is_buyer': true,
+        });
+      });
+      final saved = await save(auth);
+      expect(requests.single.method, 'POST');
+      expect(requests.single.url.path, '/api/auth/profile/');
+      expect(jsonDecode(requests.single.body), {
+        'display_name': 'Ayu L',
+        'bio': 'Chillies.',
+        'location': '',
+        'phone': '',
+        'contact_email': 'ayu@example.com',
+        'is_grower': false,
+        'is_buyer': true,
+      });
+      expect(saved.displayName, 'Ayu L');
+      // The Market tab sees the new name and that this is no grower now.
+      expect(auth.market.session?.token, 'abc');
+      expect(auth.market.session?.name, 'Ayu L');
+      expect(auth.market.session?.grower, isFalse);
+    });
+
+    test('save errors come back per field', () async {
+      final auth = authWith((_) async => reply({
+            'errors': {
+              'contact_email': ['Enter a valid email address.'],
+            }
+          }, 400));
+      await expectLater(
+          save(auth),
+          throwsA(isA<FormFailure>().having((e) => e['contact_email'],
+              'contact_email', 'Enter a valid email address.')));
+      expect(auth.market.session?.name, 'Ayu Lestari');
+    });
+
+    test('an ended session is forgotten', () async {
+      final auth =
+          authWith((_) async => reply({'detail': 'Invalid token.'}, 401));
+      await expectLater(
+          auth.profile(),
+          throwsA(isA<MarketFailure>()
+              .having((e) => e.message, 'message', contains('session'))));
+      expect(auth.market.session, isNull);
+    });
+  });
+
+  test('locations searches with q and reads code and label', () async {
+    final requests = <http.Request>[];
+    final auth = authWith((r) async {
+      requests.add(r);
+      return reply([
+        {'code': '31.74.01.1001', 'label': 'Tebet Barat, Tebet, Jakarta'},
+        {'code': 5},
+      ]);
+    });
+    final places = await auth.locations(' teb ');
+    expect(requests.single.url.path, '/api/auth/locations/');
+    expect(requests.single.url.queryParameters, {'q': 'teb'});
+    expect(requests.single.headers['Authorization'], 'Token abc');
+    // Anything malformed is skipped.
+    expect(places.map((p) => p.label), ['Tebet Barat, Tebet, Jakarta']);
+    expect(places.single.code, '31.74.01.1001');
+  });
+
+  group('password', () {
+    Future<void> change(AuthApi auth) => auth.changePassword(
+        oldPassword: 'garden123',
+        newPassword1: 'harvest456',
+        newPassword2: 'harvest456');
+
+    test('sends Django\'s field names and keeps the session', () async {
+      final requests = <http.Request>[];
+      final auth = authWith((r) async {
+        requests.add(r);
+        return reply({'message': 'Password updated.'});
+      });
+      await change(auth);
+      expect(requests.single.url.path, '/api/auth/password/');
+      expect(jsonDecode(requests.single.body), {
+        'old_password': 'garden123',
+        'new_password1': 'harvest456',
+        'new_password2': 'harvest456',
+      });
+      expect(auth.market.session?.token, 'abc');
+    });
+
+    test('a wrong current password comes back on its field', () async {
+      final auth = authWith((_) async => reply({
+            'errors': {
+              'old_password': ['Your old password was entered incorrectly.'],
+            }
+          }, 400));
+      await expectLater(
+          change(auth),
+          throwsA(isA<FormFailure>().having((e) => e['old_password'],
+              'old_password', contains('incorrectly'))));
+    });
+
+    test('too many tries says to wait', () async {
+      final auth = authWith((_) async => reply({
+            'detail': 'Request was throttled. Expected available in 42 '
+                'seconds.'
+          }, 429));
+      await expectLater(
+          change(auth),
+          throwsA(isA<MarketFailure>()
+              .having((e) => e.message, 'message', AuthApi.tooManyAttempts)
+              .having((e) => e.status, 'status', 429)));
+    });
+  });
+
+  group('delete', () {
+    test('sends the password and forgets the session', () async {
+      final requests = <http.Request>[];
+      final auth = authWith((r) async {
+        requests.add(r);
+        return http.Response('', 204);
+      });
+      await auth.deleteAccount(password: 'garden123');
+      expect(requests.single.method, 'POST');
+      expect(requests.single.url.path, '/api/auth/delete/');
+      expect(jsonDecode(requests.single.body), {'password': 'garden123'});
+      expect(auth.market.session, isNull);
+    });
+
+    test('a wrong password keeps everything', () async {
+      final auth = authWith((_) async => reply({
+            'errors': {
+              'password': ["That password isn't right. Nothing was deleted."],
+            }
+          }, 400));
+      await expectLater(
+          auth.deleteAccount(password: 'nope'),
+          throwsA(isA<FormFailure>().having(
+              (e) => e['password'], 'password', contains('Nothing was'))));
+      expect(auth.market.session, isNotNull);
+    });
+
+    test('a server error keeps the session', () async {
+      final auth = authWith((_) async => reply({'detail': 'Oops'}, 500));
+      await expectLater(auth.deleteAccount(password: 'garden123'),
+          throwsA(isA<MarketFailure>()));
+      expect(auth.market.session, isNotNull);
+    });
   });
 }

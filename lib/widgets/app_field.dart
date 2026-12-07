@@ -20,6 +20,7 @@ class AppField extends StatelessWidget {
     this.autofillHints,
     this.textInputAction,
     this.onSubmitted,
+    this.onTap,
   });
 
   final String label;
@@ -36,6 +37,9 @@ class AppField extends StatelessWidget {
   final Iterable<String>? autofillHints;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
+
+  /// Makes the field a picker: no typing, a chevron, and this on tap.
+  final VoidCallback? onTap;
 
   static const _small = TextStyle(fontSize: 12.5, height: 1.5);
 
@@ -67,6 +71,8 @@ class AppField extends StatelessWidget {
           autofillHints: autofillHints,
           textInputAction: textInputAction,
           onSubmitted: onSubmitted,
+          readOnly: onTap != null,
+          onTap: onTap,
           minLines: multiline ? 4 : 1,
           maxLines: multiline ? 6 : 1,
           style: AppText.small.copyWith(
@@ -75,6 +81,9 @@ class AppField extends StatelessWidget {
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: AppText.small.copyWith(color: colors.onSurfaceVariant),
+            suffixIcon: onTap == null
+                ? null
+                : Icon(Icons.expand_more, color: colors.onSurfaceVariant),
             filled: true,
             fillColor:
                 enabled ? colors.surfaceContainerLowest : AppColors.navPressed,

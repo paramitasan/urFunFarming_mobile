@@ -29,7 +29,7 @@ class FakeServer {
   FakeServer(
       {this.grower = true, this.meStatus = 200, this.logoutFails = false});
 
-  final bool grower;
+  bool grower;
   int meStatus;
   final bool logoutFails;
   final paths = <String>[];
@@ -89,6 +89,13 @@ class FakeServer {
                       ]
                     }
                   }, 400);
+          case '/api/auth/profile/' when r.method == 'POST':
+            grower = (jsonDecode(r.body) as Map)['is_grower'] == true;
+            return reply(user);
+          case '/api/auth/profile/':
+            return reply(user);
+          case '/api/auth/delete/':
+            return http.Response('', 204);
           case '/api/auth/me/':
             return meStatus == 200
                 ? reply(user)
@@ -344,6 +351,67 @@ void main() {
     expect(find.byType(GardensPage), findsNothing);
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.byType(GrowerToolsBar), findsNothing);
+  });
+
+  // On a tall screen, so the whole profile form is built.
+  Future<void> openProfile(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ProfileMenuButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a grower who stops growing loses the tools on return',
+      (tester) async {
+    final server = FakeServer();
+    final api = server.api();
+    await tester.pumpWidget(MyApp(marketApi: api));
+    await tester.pumpAndSettle();
+    await signIn(tester);
+    expect(find.byType(GrowerToolsBar), findsOneWidget);
+
+    await openProfile(tester);
+    await tester.tap(find.text('I grow food'));
+    await tester.tap(find.widgetWithText(AppButton, 'Save changes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+
+    expect(server.grower, isFalse);
+    expect(api.session?.grower, isFalse);
+    expect(find.byType(GrowerToolsBar), findsNothing);
+    expect(find.byType(HomePage), findsOneWidget);
+  });
+
+  testWidgets('deleting the account returns to visitor on Home',
+      (tester) async {
+    final server = FakeServer();
+    final api = server.api();
+    await tester.pumpWidget(MyApp(marketApi: api));
+    await tester.pumpAndSettle();
+    await signIn(tester);
+    await tester.tap(find.descendant(
+        of: find.byType(MainNavBar), matching: find.text('Forum')));
+    await tester.pumpAndSettle();
+
+    await openProfile(tester);
+    await tester.ensureVisible(find.text('Delete account…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete account…'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Type your password to confirm'), 'garden123');
+    await tester.tap(find.text('Delete my account'));
+    await tester.pumpAndSettle();
+
+    expect(server.paths, contains('/api/auth/delete/'));
+    expect(api.session, isNull);
+    expect(logIn, findsOneWidget);
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.text('Your account was deleted.'), findsOneWidget);
   });
 
   testWidgets('Log out still works when the server cannot be reached',

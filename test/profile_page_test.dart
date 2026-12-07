@@ -16,13 +16,19 @@ import 'package:urfunfarming_mobile/widgets/role_card.dart';
 
 const session = MarketSession('tok', 'Muhamad Idris', true);
 
-/// A fake server whose GET /api/auth/me/ answers [me] with [status].
+http.Response reply(Object? body, [int status = 200]) =>
+    http.Response(jsonEncode(body), status,
+        headers: {'content-type': 'application/json'});
+
+/// A fake server that answers [me] with [status], unless [answer] gives a
+/// reply for the request.
 MarketApi meApi(Map<String, Object?> me,
-        {int status = 200, List<http.Request>? seen}) =>
+        {int status = 200,
+        List<http.Request>? seen,
+        http.Response? Function(http.Request)? answer}) =>
     MarketApi(Uri.parse('https://example.test'), MockClient((r) async {
       seen?.add(r);
-      return http.Response(jsonEncode(me), status,
-          headers: {'content-type': 'application/json'});
+      return answer?.call(r) ?? reply(me, status);
     }), session: session);
 
 const idris = {
@@ -55,12 +61,24 @@ Future<void> save(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+const full = {
+  ...idris,
+  'bio': 'Tomatoes on a balcony.',
+  'phone': '+62 812 3456 7890',
+  'contact_email': 'idris@example.com',
+  'location': '31.74.01.1001',
+  'area': 'Tebet',
+  'city': 'Jakarta Selatan',
+};
+
+bool isPost(http.Request r, String path) =>
+    r.method == 'POST' && r.url.path == path;
+
 const roleError = 'Pick at least one role: growing, buying, or both.';
 const checkFields = 'Some fields need another look.';
 
 void main() {
-  testWidgets('the card shows the name, username and roles from me',
-      (tester) async {
+  testWidgets('the card shows the name, username and roles', (tester) async {
     final seen = <http.Request>[];
     await pumpProfile(tester, meApi(idris, seen: seen));
 
@@ -75,7 +93,7 @@ void main() {
     expect(find.text('Buyer'), findsOneWidget);
     // Nothing the API does not give is made up.
     expect(find.textContaining('Member since'), findsNothing);
-    expect(seen.single.url.path, '/api/auth/me/');
+    expect(seen.single.url.path, '/api/auth/profile/');
     expect(seen.single.headers['Authorization'], 'Token tok');
   });
 
@@ -147,8 +165,17 @@ void main() {
   });
 
   group('the form', () {
-    testWidgets('starts with what me gives and nothing made up',
-        (tester) async {
+    testWidgets('starts with the whole profile', (tester) async {
+      await pumpProfile(tester, meApi(full));
+      expect(textOf(tester, 'Bio'), 'Tomatoes on a balcony.');
+      expect(textOf(tester, 'Your area'), 'Tebet, Jakarta Selatan');
+      expect(textOf(tester, 'WhatsApp or phone'), '+62 812 3456 7890');
+      expect(textOf(tester, 'Email'), 'idris@example.com');
+      // A picker, not a text box.
+      expect(tester.widget<TextField>(field('Your area')).readOnly, isTrue);
+    });
+
+    testWidgets('an empty profile leaves the fields empty', (tester) async {
       await pumpProfile(tester, meApi({...idris, 'is_buyer': false}));
 
       expect(textOf(tester, 'Display name'), 'Muhamad Idris');
@@ -156,8 +183,7 @@ void main() {
       expect(tester.widget<TextField>(field('Username')).enabled, isFalse);
       for (final label in [
         'Bio',
-        'Area',
-        'City',
+        'Your area',
         'WhatsApp or phone',
         'Email',
       ]) {
@@ -195,21 +221,77 @@ void main() {
       expect(find.widgetWithText(AppAlert, checkFields), findsNothing);
     });
 
-    testWidgets('Save says saving is not available yet', (tester) async {
+    testWidgets('Save sends the form and shows what was saved', (tester) async {
       final seen = <http.Request>[];
-      await pumpProfile(tester, meApi(idris, seen: seen));
-      await tester.enterText(field('Bio'), 'Tomatoes on a balcony.');
-      await tester.enterText(field('Email'), 'idris@example.com');
+      final api = meApi(full, seen: seen, answer: (r) {
+        if (!isPost(r, '/api/auth/profile/')) return null;
+        return reply({...full, ...jsonDecode(r.body) as Map});
+      });
+      await pumpProfile(tester, api);
+      await tester.enterText(field('Display name'), ' Idris K ');
+      await tester.enterText(field('Bio'), 'Chillies now.');
+      await tester.tap(find.widgetWithText(RoleCard, 'I grow food'));
       await save(tester);
 
-      expect(
-          find.widgetWithText(
-              AppAlert, 'Saving your profile is not available yet.'),
+      expect(jsonDecode(seen.last.body), {
+        'display_name': 'Idris K',
+        'bio': 'Chillies now.',
+        'location': '31.74.01.1001',
+        'phone': '+62 812 3456 7890',
+        'contact_email': 'idris@example.com',
+        'is_grower': false,
+        'is_buyer': true,
+      });
+      expect(seen.last.headers['Authorization'], 'Token tok');
+      final alert = tester.widget<AppAlert>(find.byType(AppAlert));
+      expect(alert.message,
+          'Profile saved. Neighbors will see the changes right away.');
+      expect(alert.error, isFalse);
+      // The card and the session follow the save.
+      expect(find.text('Grower'), findsNothing);
+      expect(textOf(tester, 'Display name'), 'Idris K');
+      expect(api.session?.name, 'Idris K');
+      expect(api.session?.grower, isFalse);
+    });
+
+    testWidgets('the server\'s errors are marked on their fields',
+        (tester) async {
+      await pumpProfile(
+          tester,
+          meApi(full,
+              answer: (r) => isPost(r, '/api/auth/profile/')
+                  ? reply({
+                      'errors': {
+                        'phone': [
+                          'Ensure this value has at most 30 characters.'
+                        ],
+                        'location': ['Select a valid choice.'],
+                      }
+                    }, 400)
+                  : null));
+      await save(tester);
+      expect(find.widgetWithText(AppAlert, checkFields), findsOneWidget);
+      expect(find.text('Ensure this value has at most 30 characters.'),
           findsOneWidget);
-      expect(tester.widget<AppAlert>(find.byType(AppAlert)).error, isTrue);
-      // What was typed stays, and no endpoint is guessed.
+      expect(find.text('Select a valid choice.'), findsOneWidget);
+      // What was typed stays.
       expect(textOf(tester, 'Bio'), 'Tomatoes on a balcony.');
-      expect(seen, hasLength(1));
+    });
+
+    testWidgets('the server\'s role error marks the roles', (tester) async {
+      await pumpProfile(
+          tester,
+          meApi(full,
+              answer: (r) => isPost(r, '/api/auth/profile/')
+                  ? reply({
+                      'errors': {
+                        '__all__': [roleError]
+                      }
+                    }, 400)
+                  : null));
+      await save(tester);
+      expect(find.widgetWithText(AppAlert, roleError), findsOneWidget);
+      expect(find.text('Pick one or both.'), findsNothing);
     });
 
     testWidgets('Cancel puts back what was loaded', (tester) async {
@@ -279,26 +361,81 @@ void main() {
       expect(find.byType(AppAlert), findsNothing);
     });
 
-    testWidgets('Update password says it is not available yet', (tester) async {
-      final seen = <http.Request>[];
-      await pumpProfile(tester, meApi(idris, seen: seen));
-      for (final label in ['Current password', 'New password']) {
-        expect(tester.widget<TextField>(field(label)).obscureText, isTrue);
-      }
+    Future<void> fillAndSend(WidgetTester tester) async {
       await tester.enterText(field('Current password'), 'garden123');
       await tester.enterText(field('New password'), 'harvest456');
       await tester.enterText(field('Confirm new password'), 'harvest456');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
+    }
 
-      final alert = find.widgetWithText(
-          AppAlert, 'Changing your password is not available yet.');
+    testWidgets('Update password sends it and clears the fields',
+        (tester) async {
+      final seen = <http.Request>[];
+      final api = meApi(idris,
+          seen: seen,
+          answer: (r) => isPost(r, '/api/auth/password/')
+              ? reply({'message': 'Password updated.'})
+              : null);
+      await pumpProfile(tester, api);
+      for (final label in ['Current password', 'New password']) {
+        expect(tester.widget<TextField>(field(label)).obscureText, isTrue);
+      }
+      await fillAndSend(tester);
+
+      expect(seen.last.url.path, '/api/auth/password/');
+      expect(jsonDecode(seen.last.body), {
+        'old_password': 'garden123',
+        'new_password1': 'harvest456',
+        'new_password2': 'harvest456',
+      });
+      final alert = find.widgetWithText(AppAlert, 'Password updated.');
       expect(alert, findsOneWidget);
+      expect(tester.widget<AppAlert>(alert).error, isFalse);
       // Shown in the card, just above its button.
       expect(
           tester.getRect(alert).bottom, lessThan(tester.getRect(update).top));
-      expect(find.text('This field is required.'), findsNothing);
-      expect(seen, hasLength(1));
+      expect(textOf(tester, 'Current password'), isEmpty);
+      expect(textOf(tester, 'Confirm new password'), isEmpty);
+      expect(api.session, isNotNull);
+    });
+
+    testWidgets('the server\'s password errors go under their fields',
+        (tester) async {
+      await pumpProfile(
+          tester,
+          meApi(idris,
+              answer: (r) => isPost(r, '/api/auth/password/')
+                  ? reply({
+                      'errors': {
+                        'old_password': [
+                          'Your old password was entered incorrectly.'
+                        ],
+                        'new_password2': ['This password is too common.'],
+                      }
+                    }, 400)
+                  : null));
+      await fillAndSend(tester);
+      expect(find.text('Your old password was entered incorrectly.'),
+          findsOneWidget);
+      expect(find.text('This password is too common.'), findsOneWidget);
+      expect(find.byType(AppAlert), findsNothing);
+      // Kept, so a typo can be fixed.
+      expect(textOf(tester, 'New password'), 'harvest456');
+    });
+
+    testWidgets('too many tries says to wait', (tester) async {
+      await pumpProfile(
+          tester,
+          meApi(idris,
+              answer: (r) => isPost(r, '/api/auth/password/')
+                  ? reply({'detail': 'Request was throttled.'}, 429)
+                  : null));
+      await fillAndSend(tester);
+      expect(
+          find.widgetWithText(
+              AppAlert, 'Too many attempts. Wait a minute and try again.'),
+          findsOneWidget);
     });
   });
 
@@ -367,25 +504,80 @@ void main() {
       expect(seen, hasLength(1));
     });
 
-    testWidgets('Delete my account says it is not available yet',
+    testWidgets('Delete my account deletes, logs out and leaves the page',
         (tester) async {
       final seen = <http.Request>[];
-      final api = meApi(idris, seen: seen);
-      await pumpProfile(tester, api);
+      final api = meApi(idris,
+          seen: seen,
+          answer: (r) =>
+              isPost(r, '/api/auth/delete/') ? http.Response('', 204) : null);
+      tester.view.physicalSize = const Size(390, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+          theme: appTheme(), home: const Scaffold(body: Text('Home page'))));
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(MaterialPageRoute<void>(builder: (_) => ProfilePage(api: api)));
+      await tester.pumpAndSettle();
       await openSheet(tester);
       await tester.enterText(
           field('Type your password to confirm'), 'garden123');
       await tester.tap(confirm);
       await tester.pumpAndSettle();
 
-      expect(
-          find.widgetWithText(
-              AppAlert, 'Deleting your account is not available yet.'),
+      expect(seen.last.url.path, '/api/auth/delete/');
+      expect(jsonDecode(seen.last.body), {'password': 'garden123'});
+      expect(api.session, isNull);
+      expect(find.byType(ProfilePage), findsNothing);
+      expect(find.text('Home page'), findsOneWidget);
+      expect(find.text('Your account was deleted.'), findsOneWidget);
+    });
+
+    testWidgets('a wrong password is marked and nothing is deleted',
+        (tester) async {
+      final api = meApi(idris,
+          answer: (r) => isPost(r, '/api/auth/delete/')
+              ? reply({
+                  'errors': {
+                    'password': [
+                      "That password isn't right. Nothing was deleted."
+                    ]
+                  }
+                }, 400)
+              : null);
+      await pumpProfile(tester, api);
+      await openSheet(tester);
+      await tester.enterText(field('Type your password to confirm'), 'nope');
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+
+      expect(find.text("That password isn't right. Nothing was deleted."),
           findsOneWidget);
-      // Nothing was deleted: the sheet stays and the session is kept.
+      expect(find.byType(AppAlert), findsNothing);
       expect(sheetTitle, findsOneWidget);
       expect(api.session, isNotNull);
-      expect(seen, hasLength(1));
+    });
+
+    testWidgets('the last admin sees the server\'s message', (tester) async {
+      const onlyAdmin = "You're the only admin. Make someone else a "
+          'superuser before deleting this account.';
+      await pumpProfile(
+          tester,
+          meApi(idris,
+              answer: (r) => isPost(r, '/api/auth/delete/')
+                  ? reply({
+                      'errors': {
+                        '__all__': [onlyAdmin]
+                      }
+                    }, 400)
+                  : null));
+      await openSheet(tester);
+      await tester.enterText(
+          field('Type your password to confirm'), 'garden123');
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppAlert, onlyAdmin), findsOneWidget);
     });
 
     test('the trash icon is bundled', () async {
@@ -421,6 +613,113 @@ void main() {
               .first);
       await openSheet(tester);
       expect(sheetTitle, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('area', () {
+    Finder inSheet(Finder f) =>
+        find.descendant(of: find.byType(BottomSheet), matching: f);
+
+    Future<void> search(WidgetTester tester, String text) async {
+      await tester.tap(field('Your area'));
+      await tester.pumpAndSettle();
+      await tester.enterText(inSheet(find.byType(TextField)), text);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+    }
+
+    http.Response? places(http.Request r) =>
+        r.url.path == '/api/auth/locations/'
+            ? reply([
+                {
+                  'code': '31.74.01.1002',
+                  'label': 'Manggarai, Tebet, Jakarta Selatan'
+                },
+              ])
+            : isPost(r, '/api/auth/profile/')
+                ? reply({...full, 'location': '31.74.01.1002'})
+                : null;
+
+    testWidgets('picking a village saves its code', (tester) async {
+      final seen = <http.Request>[];
+      await pumpProfile(tester, meApi(idris, seen: seen, answer: places));
+      await search(tester, 'mang');
+
+      final asked = seen.where((r) => r.url.path == '/api/auth/locations/');
+      // One request after the pause, not one per letter.
+      expect(asked.single.url.queryParameters, {'q': 'mang'});
+      await tester.tap(inSheet(find.text('Manggarai, Tebet, Jakarta Selatan')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(textOf(tester, 'Your area'), 'Manggarai, Tebet, Jakarta Selatan');
+
+      await save(tester);
+      expect(jsonDecode(seen.last.body)['location'], '31.74.01.1002');
+    });
+
+    testWidgets('one letter asks for more and sends nothing', (tester) async {
+      final seen = <http.Request>[];
+      await pumpProfile(tester, meApi(idris, seen: seen, answer: places));
+      await search(tester, 'm');
+      expect(inSheet(find.text('Type at least 2 letters.')), findsOneWidget);
+      expect(seen, hasLength(1));
+      // Nothing to remove yet.
+      expect(inSheet(find.text('Remove my area')), findsNothing);
+    });
+
+    testWidgets('no match says so', (tester) async {
+      await pumpProfile(
+          tester,
+          meApi(idris,
+              answer: (r) =>
+                  r.url.path == '/api/auth/locations/' ? reply([]) : null));
+      await search(tester, 'zzz');
+      expect(inSheet(find.text('No villages match “zzz”.')), findsOneWidget);
+    });
+
+    testWidgets('Remove my area clears it', (tester) async {
+      final seen = <http.Request>[];
+      await pumpProfile(tester, meApi(full, seen: seen, answer: places));
+      await tester.tap(field('Your area'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.text('Remove my area')));
+      await tester.pumpAndSettle();
+      expect(textOf(tester, 'Your area'), isEmpty);
+
+      await save(tester);
+      expect(jsonDecode(seen.last.body)['location'], '');
+    });
+
+    testWidgets('Cancel keeps the area', (tester) async {
+      await pumpProfile(tester, meApi(full));
+      await tester.tap(field('Your area'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.widgetWithText(AppButton, 'Cancel')));
+      await tester.pumpAndSettle();
+      expect(textOf(tester, 'Your area'), 'Tebet, Jakarta Selatan');
+    });
+
+    testWidgets('the sheet fits a small phone at 200% text', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MaterialApp(
+          theme: appTheme(),
+          home: ProfilePage(api: meApi(full, answer: places))));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(field('Your area'), 300,
+          scrollable: find
+              .byWidgetPredicate((w) =>
+                  w is Scrollable && w.axisDirection == AxisDirection.down)
+              .first);
+      await tester.ensureVisible(field('Your area'));
+      await tester.pumpAndSettle();
+      await search(tester, 'mang');
+      expect(inSheet(find.text('Manggarai, Tebet, Jakarta Selatan')),
+          findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

@@ -1,6 +1,7 @@
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:urfunfarming_mobile/auth/auth_api.dart';
 import 'package:urfunfarming_mobile/auth/screens/register_page.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/widgets/app_alert.dart';
@@ -59,7 +60,8 @@ class _LoginPageState extends State<LoginPage> {
     } on MarketFailure catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.message;
+          // The server allows 10 tries a minute; its own text names seconds.
+          _error = e.status == 429 ? AuthApi.tooManyAttempts : e.message;
           _busy = false;
         });
       }

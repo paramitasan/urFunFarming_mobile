@@ -36,6 +36,74 @@ class AuthUser {
       };
 }
 
+/// The profile form, as GET /api/auth/profile/ returns it.
+class AccountProfile {
+  const AccountProfile({
+    required this.username,
+    required this.displayName,
+    this.bio = '',
+    this.phone = '',
+    this.email = '',
+    required this.isGrower,
+    required this.isBuyer,
+    this.location = '',
+    this.area = '',
+    this.city = '',
+  });
+
+  factory AccountProfile.fromJson(Json json) {
+    String text(String key) => json[key] as String? ?? '';
+    final username = text('username');
+    return AccountProfile(
+      username: username,
+      displayName: json['display_name'] as String? ?? username,
+      bio: text('bio'),
+      phone: text('phone'),
+      email: text('contact_email'),
+      isGrower: json['is_grower'] == true,
+      isBuyer: json['is_buyer'] == true,
+      location: text('location'),
+      area: text('area'),
+      city: text('city'),
+    );
+  }
+
+  final String username;
+  final String displayName;
+  final String bio;
+  final String phone;
+  final String email;
+  final bool isGrower;
+  final bool isBuyer;
+
+  /// The village code; empty when no area is set.
+  final String location;
+
+  /// The district and city of [location].
+  final String area;
+  final String city;
+
+  /// "Tebet, Jakarta Selatan", or empty.
+  String get place => [area, city].where((s) => s.isNotEmpty).join(', ');
+
+  AuthUser get user => AuthUser(
+        username: username,
+        displayName: displayName,
+        isGrower: isGrower,
+        isBuyer: isBuyer,
+      );
+}
+
+/// A village to pick as the profile's area.
+class Place {
+  const Place(this.code, this.label);
+
+  final String code;
+
+  /// "Village, District, City".
+  final String label;
+}
+
 /// A form the server turned down, with its messages per field. Messages
 /// not tied to one field are under "__all__".
 class FormFailure extends MarketFailure {
@@ -59,17 +127,12 @@ class AuthApi {
 
   final MarketApi market;
 
-  Future<AuthUser> me() async {
-    final token = market.session?.token;
-    if (token == null) throw const MarketFailure('Log in first.', 401);
-    final response = await _send('GET', '/api/auth/me/', token: token);
-    if (response.statusCode == 401) {
-      // The server no longer knows this token, so forget it.
-      if (market.session?.token == token) market.session = null;
-      throw const MarketFailure('Your session has ended. Log in again.', 401);
-    }
-    return AuthUser.fromJson(_json(response));
-  }
+  /// Shown when the server limits log in, sign-up, password or delete tries.
+  static const tooManyAttempts =
+      'Too many attempts. Wait a minute and try again.';
+
+  Future<AuthUser> me() async =>
+      AuthUser.fromJson(_json(await _authed('GET', '/api/auth/me/')));
 
   /// Creates the account, then logs in with it: the server gives no token
   /// on sign-up. Throws [FormFailure] when the server turns the form down.
@@ -100,40 +163,103 @@ class AuthApi {
     }
   }
 
-  // The server has no endpoints for these three yet, so they fail without
-  // a request. Swap in the real calls once the website adds them.
+  /// The whole profile form, as GET /api/auth/profile/ returns it.
+  Future<AccountProfile> profile() async => AccountProfile.fromJson(
+      _json(await _authed('GET', '/api/auth/profile/')));
 
-  /// Saves the profile form. Not available yet.
-  Future<void> saveProfile({
+  /// Saves the profile form and returns what the server kept. [location] is
+  /// a village code from [locations]; empty clears the area.
+  Future<AccountProfile> saveProfile({
     required String displayName,
     required String bio,
-    required String area,
-    required String city,
+    required String location,
     required String phone,
     required String email,
     required bool isGrower,
     required bool isBuyer,
-  }) async =>
-      throw const MarketFailure(
-          'Saving your profile is not available yet.', 501);
+  }) async {
+    final response = await _authed('POST', '/api/auth/profile/', body: {
+      'display_name': displayName.trim(),
+      'bio': bio.trim(),
+      'location': location,
+      'phone': phone.trim(),
+      'contact_email': email.trim(),
+      'is_grower': isGrower,
+      'is_buyer': isBuyer,
+    });
+    if (response.statusCode == 400) throw _formFailure(response);
+    final saved = AccountProfile.fromJson(_json(response));
+    // So the Market tab and the shell see the new name and roles too.
+    final session = market.session;
+    if (session != null) {
+      market.session =
+          MarketSession(session.token, saved.displayName, saved.isGrower);
+    }
+    return saved;
+  }
 
-  /// Changes the password. Not available yet.
+  /// Villages whose "Village, District, City" contains [query], up to 20.
+  Future<List<Place>> locations(String query) async {
+    final response = await _authed('GET', '/api/auth/locations/',
+        query: {'q': query.trim()});
+    final body = _decode(response);
+    if (response.statusCode != 200 || body is! List) {
+      throw MarketFailure('The server answered HTTP ${response.statusCode}.',
+          response.statusCode);
+    }
+    return [
+      for (final item in body)
+        if (item case {'code': final String code, 'label': final String label})
+          Place(code, label),
+    ];
+  }
+
+  /// Changes the password. The token stays valid, so the app stays logged
+  /// in. Throws [FormFailure] when the server turns the form down.
   Future<void> changePassword({
     required String oldPassword,
     required String newPassword1,
     required String newPassword2,
-  }) async =>
-      throw const MarketFailure(
-          'Changing your password is not available yet.', 501);
+  }) async {
+    final response = await _authed('POST', '/api/auth/password/', body: {
+      'old_password': oldPassword,
+      'new_password1': newPassword1,
+      'new_password2': newPassword2,
+    });
+    if (response.statusCode == 400) throw _formFailure(response);
+    _json(response);
+  }
 
-  /// Deletes the account and everything in it. Not available yet.
-  Future<void> deleteAccount({required String password}) async =>
-      throw const MarketFailure(
-          'Deleting your account is not available yet.', 501);
+  /// Deletes the account and everything in it, then forgets the session.
+  /// Throws [FormFailure] when the password is wrong.
+  Future<void> deleteAccount({required String password}) async {
+    final response = await _authed('POST', '/api/auth/delete/',
+        body: {'password': password});
+    if (response.statusCode == 400) throw _formFailure(response);
+    if (response.statusCode != 204) _json(response);
+    market.session = null;
+  }
+
+  // A call with the saved token. A token the server no longer knows is
+  // forgotten, so the app shows a visitor again.
+  Future<http.Response> _authed(String method, String path,
+      {Json? body, Map<String, String>? query}) async {
+    final token = market.session?.token;
+    if (token == null) throw const MarketFailure('Log in first.', 401);
+    final response =
+        await _send(method, path, token: token, body: body, query: query);
+    if (response.statusCode == 401) {
+      if (market.session?.token == token) market.session = null;
+      throw const MarketFailure('Your session has ended. Log in again.', 401);
+    }
+    return response;
+  }
 
   Future<http.Response> _send(String method, String path,
-      {String? token, Json? body}) async {
-    final request = http.Request(method, market.origin.resolve(path))
+      {String? token, Json? body, Map<String, String>? query}) async {
+    final url = market.origin.resolve(path);
+    final request = http.Request(
+        method, query == null ? url : url.replace(queryParameters: query))
       ..followRedirects = false;
     request.headers['Accept'] = 'application/json';
     if (token != null) request.headers['Authorization'] = 'Token $token';
@@ -154,13 +280,16 @@ class AuthApi {
     }
   }
 
-  MarketFailure _formFailure(http.Response response) {
-    Object? body;
+  Object? _decode(http.Response response) {
     try {
-      body = jsonDecode(utf8.decode(response.bodyBytes));
+      return jsonDecode(utf8.decode(response.bodyBytes));
     } on FormatException {
-      body = null;
+      return null;
     }
+  }
+
+  MarketFailure _formFailure(http.Response response) {
+    final body = _decode(response);
     final errors = body is Map ? body['errors'] : null;
     if (errors is Map) {
       return FormFailure(
@@ -177,12 +306,8 @@ class AuthApi {
 
   Json _json(http.Response response) {
     final status = response.statusCode;
-    Object? body;
-    try {
-      body = jsonDecode(utf8.decode(response.bodyBytes));
-    } on FormatException {
-      body = null;
-    }
+    final body = _decode(response);
+    if (status == 429) throw const MarketFailure(tooManyAttempts, 429);
     if (status < 200 || status >= 300) {
       final detail = body is Map ? body['detail'] : null;
       throw MarketFailure(

@@ -160,8 +160,11 @@ class _AppShellState extends State<AppShell> {
     setState(() {
       // Back from the page with the bars up, whatever the scroll was.
       _barHidden = false;
-      // The page may have found the session over.
+      // A save may have changed the name or roles, so load the user again.
+      _user = null;
+      // The page may have found the session over, or deleted the account.
       _readSession();
+      if (_visitor) _current = AppDestination.home;
     });
   }
 

@@ -104,6 +104,24 @@ void main() {
     });
   }
 
+  testWidgets('too many tries says to wait a minute', (tester) async {
+    final api = apiWith((r) async => reply(
+        {'detail': 'Request was throttled. Expected available in 42 seconds.'},
+        429));
+    await openLogin(tester, api);
+    await tester.enterText(field('Username'), 'ayu');
+    await tester.enterText(field('Password'), 'garden123');
+    await tester.tap(logInButton);
+    await tester.pumpAndSettle();
+
+    expect(
+        find.widgetWithText(
+            AppAlert, 'Too many attempts. Wait a minute and try again.'),
+        findsOneWidget);
+    expect(tester.widget<AppButton>(logInButton).onPressed, isNotNull);
+    expect(api.session, isNull);
+  });
+
   testWidgets('empty fields are marked and nothing is sent', (tester) async {
     var calls = 0;
     await openLogin(tester, apiWith((r) async {
