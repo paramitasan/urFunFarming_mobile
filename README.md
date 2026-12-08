@@ -89,6 +89,7 @@ The main bar (Home, Market, Forum, Explore) is shown to everyone. Growers also g
    - Users log in or register through the `/api/auth/` endpoints.
    - Login returns a token. The app keeps it and sends `Authorization: Token <token>` with every later request.
    - If the server answers 401 (the token expired), the app drops the token and retries the request once as a visitor.
+   - `/api/care/` is grower-only, so there is nothing to retry as a visitor: the token is dropped and the page asks for a login.
    - Role flags (`is_grower` and `is_buyer` on `accounts.Profile`) are returned upon login so the Flutter UI dynamically enables or restricts grower/buyer actions, while DRF permission classes enforce object-level ownership on the server.
 4. **External Weather Integration:** Care planning and pickup scheduling features retrieve forecast data from the [BMKG public weather forecast API](https://data.bmkg.go.id/prakiraan-cuaca/), either directly or normalized through the Django backend.
 
@@ -102,7 +103,7 @@ The main bar (Home, Market, Forum, Explore) is shown to everyone. Growers also g
 | Harvest Marketplace | GET/POST /api/marketplace/listings/, GET/PATCH/PUT/DELETE /api/marketplace/listings/<id>/, GET /api/marketplace/mine/, GET /api/marketplace/listings/<id>/pickup-weather/ | Available |
 | Gardens & Plantings | /api/gardens/ | Planned |
 | Plant Progress Journal | /api/journal/ | Planned |
-| Care Planning & Weather | /api/care/ | Planned |
+| Care Planning & Weather | GET/POST /api/care/tasks/, GET/PUT/DELETE /api/care/tasks/<id>/, POST /api/care/tasks/<id>/status/, GET /api/care/my-plantings/, GET/PUT /api/care/settings/, GET /api/care/weather/ | Available |
 
 Planned endpoints will follow the same token authentication and permission rules.
 
