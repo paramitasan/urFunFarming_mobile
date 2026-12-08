@@ -172,8 +172,10 @@ class JournalTextField extends StatelessWidget {
     this.suffix,
     this.hasError = false,
     this.multiline = false,
+    this.small = false,
     this.keyboardType,
     this.inputFormatters,
+    this.onSubmitted,
   });
 
   final TextEditingController controller;
@@ -183,8 +185,12 @@ class JournalTextField extends StatelessWidget {
   final String? suffix;
   final bool hasError;
   final bool multiline;
+
+  /// 44 px instead of 48, like the photo link field.
+  final bool small;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -198,11 +204,12 @@ class JournalTextField extends StatelessWidget {
     // Figma: one line is 15 Regular; the note uses a taller line (1.6).
     final lineHeight = multiline ? 1.6 : 1.5;
     return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: multiline ? 140 : 48),
+      constraints: BoxConstraints(minHeight: multiline ? 140 : 0),
       child: TextField(
         controller: controller,
         keyboardType: multiline ? TextInputType.multiline : keyboardType,
         inputFormatters: inputFormatters,
+        onSubmitted: onSubmitted,
         minLines: multiline ? 4 : 1,
         maxLines: multiline ? 8 : 1,
         style: TextStyle(
@@ -239,7 +246,8 @@ class JournalTextField extends StatelessWidget {
           // each side by itself, so 11 here.
           contentPadding: multiline
               ? const EdgeInsets.symmetric(horizontal: 11, vertical: 13)
-              : const EdgeInsets.symmetric(horizontal: 11, vertical: 12.5),
+              : EdgeInsets.symmetric(
+                  horizontal: 11, vertical: small ? 10.5 : 12.5),
           border: normal,
           enabledBorder: normal,
           // Not in Figma: the group's fields go green while typing.

@@ -25,6 +25,8 @@ class PhotoSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Figma: the small form tiles show only the icon, no text.
+    final small = height < 80;
     return Semantics(
       image: true,
       label: label,
@@ -37,9 +39,10 @@ class PhotoSlot extends StatelessWidget {
             src,
             fit: BoxFit.cover,
             // Until the picture arrives: the camera placeholder.
-            loadingBuilder: (context, child, progress) =>
-                progress == null ? _withBorder(child) : _Placeholder(label),
-            errorBuilder: (context, error, stack) => const _Broken(),
+            loadingBuilder: (context, child, progress) => progress == null
+                ? _withBorder(child)
+                : _Placeholder(label, small: small),
+            errorBuilder: (context, error, stack) => _Broken(small: small),
           ),
         ),
       ),
@@ -61,15 +64,17 @@ class PhotoSlot extends StatelessWidget {
 
 /// Figma: Photo slot, State=Default.
 class _Placeholder extends StatelessWidget {
-  const _Placeholder(this.label);
+  const _Placeholder(this.label, {required this.small});
 
   final String label;
+  final bool small;
 
   @override
   Widget build(BuildContext context) {
     return _Box(
       fill: const Color(0x8CD9EDDF), // border colour at 55%
       border: AppColors.field,
+      small: small,
       children: [
         SvgPicture.asset('assets/icons/journal_camera.svg', width: 22),
         Text(
@@ -87,13 +92,16 @@ class _Placeholder extends StatelessWidget {
 
 /// Figma: Photo slot, State=Broken.
 class _Broken extends StatelessWidget {
-  const _Broken();
+  const _Broken({required this.small});
+
+  final bool small;
 
   @override
   Widget build(BuildContext context) {
     return _Box(
       fill: const Color(0xFFFDF1EE),
       border: const Color(0xFFEDC3B9),
+      small: small,
       children: [
         SvgPicture.asset('assets/icons/journal_alert.svg', width: 20),
         const Text(
@@ -116,11 +124,15 @@ class _Box extends StatelessWidget {
     required this.fill,
     required this.border,
     required this.children,
+    required this.small,
   });
 
   final Color fill;
   final Color border;
+
+  /// The icon, then the text. Small boxes show only the icon.
   final List<Widget> children;
+  final bool small;
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +144,10 @@ class _Box extends StatelessWidget {
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        children: [children.first, const SizedBox(height: 6), children.last],
+        children: [
+          children.first,
+          if (!small) ...[const SizedBox(height: 6), children.last],
+        ],
       ),
     );
   }

@@ -13,6 +13,7 @@ import 'package:urfunfarming_mobile/journal/validation.dart';
 import 'package:urfunfarming_mobile/journal/widgets/choice_chips.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_fields.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_button.dart';
+import 'package:urfunfarming_mobile/journal/widgets/photos_field.dart';
 import 'package:urfunfarming_mobile/journal/widgets/stage_header.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
@@ -41,6 +42,9 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   late Stage _stage = widget.detail.latest?.stage ?? Stage.seedling;
   Health _health = Health.healthy;
 
+  // The photo links added so far.
+  final List<String> _photos = [];
+
   // One message per field, keyed like the API, from our checks or from
   // the server. The banner is for the form as a whole.
   Map<String, String> _errors = {};
@@ -66,6 +70,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
       height: _height.text,
       observation: _observation.text,
       plantingDate: widget.detail.plant.plantingDate,
+      photoCount: _photos.length,
     );
     if (errors.isNotEmpty) {
       final empty = errors.containsValue(heightRequired) ||
@@ -92,6 +97,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
         stage: _stage,
         health: _health,
         observation: _observation.text,
+        photoUrls: _photos,
       );
       navigator.pop();
       messenger.showSnackBar(const SnackBar(content: Text('Entry saved.')));
@@ -113,8 +119,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     if (mounted) setState(() => _saving = false);
   }
 
-  // The fields that show their own message. Photo errors go in the
-  // banner until the form has photos.
+  // The fields that show their own message.
   static const _fieldKeys = {
     'date',
     'time',
@@ -122,6 +127,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     'stage',
     'health',
     'observation',
+    'photo_urls',
   };
 
   void _showErrors(Map<String, String> errors, String? banner) {
@@ -213,6 +219,12 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                     'pests, color changes...',
                 multiline: true,
               ),
+            ),
+            PhotosField(
+              links: _photos,
+              error: _errors['photo_urls'],
+              onAdd: (link) => setState(() => _photos.add(link)),
+              onRemove: (i) => setState(() => _photos.removeAt(i)),
             ),
             const Divider(height: 1, thickness: 1, color: AppColors.border),
             _actions(),

@@ -10,6 +10,7 @@ import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/screens/entry_form_screen.dart';
 import 'package:urfunfarming_mobile/journal/validation.dart';
+import 'package:urfunfarming_mobile/journal/widgets/photos_field.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 
 http.Response reply(Object body, [int status = 200]) =>
@@ -56,11 +57,15 @@ Future<List<http.Request>> openForm(
   return sent;
 }
 
-Future<void> tapSave(WidgetTester tester) async {
-  // Jump the form's list to the bottom, where Save is.
+/// Jumps the form's list to the bottom, where the photos and Save are.
+Future<void> scrollToBottom(WidgetTester tester) async {
   final list = tester.state<ScrollableState>(find.byType(Scrollable).first);
   list.position.jumpTo(list.position.maxScrollExtent);
   await tester.pumpAndSettle();
+}
+
+Future<void> tapSave(WidgetTester tester) async {
+  await scrollToBottom(tester);
   await tester.tap(find.text('Save'));
   await tester.pumpAndSettle();
 }
@@ -106,5 +111,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('photo links are checked before they are added', (tester) async {
+    await openForm(tester, (_) async => reply({}));
+    final linkField = find.widgetWithText(TextField, 'Paste image link');
+    final addLink = find.text('Add link');
+
+    await tester.enterText(linkField, 'not a link');
+    await scrollToBottom(tester);
+    await tester.tap(addLink);
+    await tester.pumpAndSettle();
+    expect(find.text('Please paste a valid image link.'), findsOneWidget);
+
+    // Tests have no internet, so every picture fails to load, like a
+    // Google Drive link would.
+    await tester.enterText(linkField, 'example.com/tomato.jpg');
+    await tester.tap(addLink);
+    await tester.runAsync(() => Future<void>.delayed(
+          const Duration(milliseconds: 200),
+        ));
+    await tester.pumpAndSettle();
+    expect(find.text(brokenLink), findsOneWidget);
+    // Not added: the Add photos box is still there.
+    expect(find.text('Add photos'), findsOneWidget);
   });
 }
