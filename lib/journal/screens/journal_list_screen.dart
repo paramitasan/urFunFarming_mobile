@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
+import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card_skeleton.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
@@ -187,9 +188,12 @@ class _JournalListScreenState extends State<JournalListScreen> {
           for (final plant in journal.plants) ...[
             JournalCard(
               plant: plant,
-              // The timeline screen comes in the next piece.
-              onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Timeline is coming soon.')),
+              // Opens inside the journal's own navigator, so the app's
+              // bars stay on screen.
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PlantDetailScreen(plant: plant),
+                ),
               ),
             ),
             const SizedBox(height: 10),

@@ -1,0 +1,101 @@
+// Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:urfunfarming_mobile/journal/format.dart';
+import 'package:urfunfarming_mobile/journal/journal_provider.dart';
+import 'package:urfunfarming_mobile/journal/models.dart';
+import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
+import 'package:urfunfarming_mobile/journal/widgets/timeline_entry_skeleton.dart';
+import 'package:urfunfarming_mobile/theme.dart';
+
+/// Figma: Plant journal · Plant detail. One plant's timeline, newest
+/// entry first.
+class PlantDetailScreen extends StatefulWidget {
+  const PlantDetailScreen({super.key, required this.plant});
+
+  /// The plant from the list. Its latest stage colours the header right
+  /// away, before the timeline has loaded.
+  final JournalPlant plant;
+
+  @override
+  State<PlantDetailScreen> createState() => _PlantDetailScreenState();
+}
+
+class _PlantDetailScreenState extends State<PlantDetailScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // After the first frame: loading notifies the list screen too, and
+    // that may not happen while this screen is still being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() =>
+      context.read<JournalProvider>().loadDetail(widget.plant.id);
+
+  @override
+  Widget build(BuildContext context) {
+    final journal = context.watch<JournalProvider>();
+    // Only use the provider's plant once it is this one.
+    final detail =
+        journal.detail?.plant.id == widget.plant.id ? journal.detail : null;
+    final bars = MediaQuery.paddingOf(context).bottom;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        // Room for the bars and the + button, like the list.
+        padding: EdgeInsets.fromLTRB(20, 8, 20, bars + 16 + 58 + 16),
+        children: [
+          // The stage header comes in the next step.
+          const SizedBox(height: 10),
+          const Text(
+            'Timeline',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              height: 1.2,
+              color: AppColors.forest,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ..._body(journal, detail),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _body(JournalProvider journal, PlantDetail? detail) {
+    if (journal.detailStatus == LoadStatus.error) {
+      return [
+        JournalEmptyCard(
+          plain: true,
+          icon: 'assets/icons/journal_wifi_off.svg',
+          iconSize: 30,
+          iconWell: const Color(0xFFF6E2DC),
+          iconColor: AppColors.danger,
+          title: "Couldn't load this journal",
+          message: journal.detailError,
+          buttonLabel: 'Try again',
+          onPressed: _load,
+        ),
+      ];
+    }
+    if (detail == null || journal.detailStatus == LoadStatus.loading) {
+      return [
+        for (var i = 0; i < 3; i++) ...[
+          const TimelineEntrySkeleton(),
+          const SizedBox(height: 12),
+        ],
+      ];
+    }
+    // Plain dates for now; the real entry cards come in a later step.
+    return [
+      for (final entry in detail.entries)
+        ListTile(
+          title: Text('${longDate(entry.date)} · ${timeText(entry.time)}'),
+        ),
+    ];
+  }
+}
