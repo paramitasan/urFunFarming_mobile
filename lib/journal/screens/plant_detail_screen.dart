@@ -102,6 +102,18 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
     }
   }
 
+  Future<void> _openEntryMenu(JournalEntry entry) async {
+    final choice = await showEntryMenu(context, entry);
+    if (!mounted || choice == null) return;
+    // The edit form and the delete sheet come in the next pieces.
+    switch (choice) {
+      case EntryMenuChoice.edit:
+        _say('Edit entry is coming soon.');
+      case EntryMenuChoice.delete:
+        _say('Delete entry is coming soon.');
+    }
+  }
+
   Future<void> _setVisibility(int plantId, bool isPublic) async {
     final journal = context.read<JournalProvider>();
     try {
@@ -170,12 +182,8 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
         EntryCard(
           entry: entry,
           previous: previous[entry.id],
-          // Only the owner gets the menu. The sheet comes in a later step.
-          onMenu: detail.isOwner
-              ? () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Entry menu is coming soon.')),
-                  )
-              : null,
+          // Only the owner gets the menu.
+          onMenu: detail.isOwner ? () => _openEntryMenu(entry) : null,
         ),
         const SizedBox(height: 12),
       ],
