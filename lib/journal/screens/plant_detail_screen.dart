@@ -51,10 +51,10 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
         children: [
           StageHeader(
             // The newest entry sets the colour. While loading, the list's
-            // latest entry already tells us. Plants with no entries get
-            // their own grey header in the next step.
-            stage: (detail?.latest ?? widget.plant.latestEntry)?.stage ??
-                Stage.seedling,
+            // latest entry already tells us. No entries: the grey header.
+            stage: detail != null
+                ? detail.latest?.stage
+                : widget.plant.latestEntry?.stage,
             name: detail?.plant.name ?? widget.plant.name,
             gardenName: detail?.plant.gardenName ?? widget.plant.gardenName,
             loading: detail == null,

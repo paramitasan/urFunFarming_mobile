@@ -9,7 +9,8 @@ import 'package:urfunfarming_mobile/theme.dart';
 
 /// Figma: Mobile / Stage header. The coloured card on top of a plant's
 /// timeline. The colour, the faded corner icon and the line around the
-/// edge all follow the stage of the newest entry.
+/// edge all follow the stage of the newest entry. With no entries yet
+/// ([stage] is null) it is a grey dashed card instead.
 class StageHeader extends StatelessWidget {
   const StageHeader({
     super.key,
@@ -21,7 +22,8 @@ class StageHeader extends StatelessWidget {
     this.loading = false,
   });
 
-  final Stage stage;
+  /// Null when the plant has no entries yet.
+  final Stage? stage;
   final String name;
   final String gardenName;
   final VoidCallback onBack;
@@ -35,19 +37,26 @@ class StageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = stage.colors;
+    final stage = this.stage;
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadii.lg),
       child: ColoredBox(
-        color: colors.solid,
+        color: stage?.colors.solid ?? Colors.transparent,
         child: Stack(
           children: [
             Positioned(right: -23, bottom: -29, child: _FadedIcon(stage)),
             Positioned.fill(
-              child: CustomPaint(painter: _ProgressPainter(stage)),
+              child: CustomPaint(
+                painter: stage == null
+                    ? _DashedBorderPainter()
+                    : _ProgressPainter(stage),
+              ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
+              // The grey card's 2 px border sits inside, on top of this.
+              padding: stage == null
+                  ? const EdgeInsets.fromLTRB(16, 10, 16, 18)
+                  : const EdgeInsets.fromLTRB(14, 8, 14, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -61,7 +70,9 @@ class StageHeader extends StatelessWidget {
                       child: _topBar(),
                     ),
                   ),
-                  loading ? const _NameLoading() : _nameAndGarden(),
+                  loading
+                      ? _NameLoading(grey: stage == null)
+                      : _nameAndGarden(),
                 ],
               ),
             ),
@@ -71,6 +82,9 @@ class StageHeader extends StatelessWidget {
     );
   }
 
+  /// White on the coloured card, dark green on the grey one.
+  Color get _ink => stage == null ? AppColors.forest : Colors.white;
+
   Widget _topBar() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -78,6 +92,7 @@ class StageHeader extends StatelessWidget {
         _TopButton(
           icon: 'assets/icons/journal_arrow_left.svg',
           label: 'Back',
+          color: _ink,
           alignment: Alignment.centerLeft,
           onTap: onBack,
         ),
@@ -86,6 +101,7 @@ class StageHeader extends StatelessWidget {
           child: _TopButton(
             icon: 'assets/icons/journal_dots.svg',
             label: 'Journal menu',
+            color: _ink,
             alignment: Alignment.centerRight,
             onTap: loading ? null : onMenu,
           ),
@@ -95,7 +111,8 @@ class StageHeader extends StatelessWidget {
   }
 
   Widget _nameAndGarden() {
-    final text = stage.colors.text;
+    final grey = stage == null;
+    final text = stage?.colors.text ?? AppColors.forest;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -104,14 +121,17 @@ class StageHeader extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: AppText.h1.copyWith(
-            color: Colors.white,
-            shadows: const [
-              Shadow(
-                color: Color(0x3B000000), // black at 23%
-                offset: Offset(0, 1),
-                blurRadius: 2,
-              ),
-            ],
+            color: _ink,
+            // Only the white name gets a shadow.
+            shadows: grey
+                ? null
+                : const [
+                    Shadow(
+                      color: Color(0x3B000000), // black at 23%
+                      offset: Offset(0, 1),
+                      blurRadius: 2,
+                    ),
+                  ],
           ),
         ),
         const SizedBox(height: 10),
@@ -119,7 +139,8 @@ class StageHeader extends StatelessWidget {
         Container(
           padding: const EdgeInsets.fromLTRB(10, 5, 9, 5),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: grey ? AppColors.surface : Colors.white,
+            border: grey ? Border.all(color: AppColors.border) : null,
             borderRadius: BorderRadius.circular(AppRadii.pill),
           ),
           child: Row(
@@ -164,12 +185,14 @@ class _TopButton extends StatelessWidget {
   const _TopButton({
     required this.icon,
     required this.label,
+    required this.color,
     required this.alignment,
     required this.onTap,
   });
 
   final String icon;
   final String label;
+  final Color color;
   final Alignment alignment;
   final VoidCallback? onTap;
 
@@ -185,7 +208,12 @@ class _TopButton extends StatelessWidget {
           dimension: 40,
           child: Align(
             alignment: alignment,
-            child: SvgPicture.asset(icon, width: 24, height: 24),
+            child: SvgPicture.asset(
+              icon,
+              width: 24,
+              height: 24,
+              colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+            ),
           ),
         ),
       ),
@@ -195,26 +223,23 @@ class _TopButton extends StatelessWidget {
 
 /// The white bars shown while the timeline loads.
 class _NameLoading extends StatelessWidget {
-  const _NameLoading();
+  const _NameLoading({required this.grey});
+
+  /// Light green bars on the grey card, see-through white on colour.
+  final bool grey;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // The name line is 32 px high; the bar sits in its middle.
-        SizedBox(
-          height: 32,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              width: 190,
-              height: 28,
-              decoration: BoxDecoration(
-                color: const Color(0x73FFFFFF), // white at 45%
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
+        Container(
+          width: 190,
+          height: 28,
+          decoration: BoxDecoration(
+            // white at 45%
+            color: grey ? AppColors.border : const Color(0x73FFFFFF),
+            borderRadius: BorderRadius.circular(8),
           ),
         ),
         const SizedBox(height: 10),
@@ -222,7 +247,8 @@ class _NameLoading extends StatelessWidget {
           width: 150,
           height: 28,
           decoration: BoxDecoration(
-            color: const Color(0xCCFFFFFF), // white at 80%
+            // white at 80%
+            color: grey ? AppColors.border : const Color(0xCCFFFFFF),
             borderRadius: BorderRadius.circular(14),
           ),
         ),
@@ -235,18 +261,23 @@ class _NameLoading extends StatelessWidget {
 class _FadedIcon extends StatelessWidget {
   const _FadedIcon(this.stage);
 
-  final Stage stage;
+  final Stage? stage;
 
   @override
   Widget build(BuildContext context) {
+    final stage = this.stage;
     return Opacity(
       opacity: 0.22,
       child: Transform.rotate(
         angle: -12 * math.pi / 180,
+        // With no entries: the seedling in green instead of white.
         child: SvgPicture.asset(
-          'assets/icons/journal_faded_${stage.api}.svg',
+          'assets/icons/journal_faded_${stage?.api ?? 'seedling'}.svg',
           width: 144,
           height: 144,
+          colorFilter: stage == null
+              ? const ColorFilter.mode(Color(0xFF3F9F74), BlendMode.srcIn)
+              : null,
         ),
       ),
     );
@@ -303,4 +334,31 @@ class _ProgressPainter extends CustomPainter {
   @override
   bool shouldRepaint(_ProgressPainter oldDelegate) =>
       oldDelegate.stage != stage;
+}
+
+/// The grey card's 2 px dashed border: 6 px dashes with 4 px gaps.
+class _DashedBorderPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    // The line is drawn along its middle, 1 px in from the edge.
+    final edge = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(1),
+          const Radius.circular(AppRadii.lg - 1),
+        ),
+      );
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = noEntriesBorder;
+    for (final metric in edge.computeMetrics()) {
+      for (var start = 0.0; start < metric.length; start += 10) {
+        canvas.drawPath(metric.extractPath(start, start + 6), line);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter oldDelegate) => false;
 }
