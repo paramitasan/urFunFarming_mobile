@@ -6,6 +6,7 @@ import 'package:urfunfarming_mobile/journal/format.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
+import 'package:urfunfarming_mobile/journal/widgets/stage_header.dart';
 import 'package:urfunfarming_mobile/journal/widgets/timeline_entry_skeleton.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
@@ -48,8 +49,23 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
         // Room for the bars and the + button, like the list.
         padding: EdgeInsets.fromLTRB(20, 8, 20, bars + 16 + 58 + 16),
         children: [
-          // The stage header comes in the next step.
-          const SizedBox(height: 10),
+          StageHeader(
+            // The newest entry sets the colour. While loading, the list's
+            // latest entry already tells us. Plants with no entries get
+            // their own grey header in the next step.
+            stage: (detail?.latest ?? widget.plant.latestEntry)?.stage ??
+                Stage.seedling,
+            name: detail?.plant.name ?? widget.plant.name,
+            gardenName: detail?.plant.gardenName ?? widget.plant.gardenName,
+            loading: detail == null,
+            onBack: () => Navigator.of(context).maybePop(),
+            // The journal menu sheet comes in a later step.
+            onMenu: () => ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Journal menu is coming soon.')),
+            ),
+          ),
+          // Figma: 16 px gap, then the heading has 10 px on top.
+          const SizedBox(height: 26),
           const Text(
             'Timeline',
             style: TextStyle(
