@@ -7,6 +7,7 @@ import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/stage_header.dart';
+import 'package:urfunfarming_mobile/journal/widgets/timeline_heading.dart';
 import 'package:urfunfarming_mobile/journal/widgets/timeline_entry_skeleton.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
@@ -24,6 +25,9 @@ class PlantDetailScreen extends StatefulWidget {
 }
 
 class _PlantDetailScreenState extends State<PlantDetailScreen> {
+  // Only the order on screen; the server always sends newest first.
+  bool _oldestFirst = false;
+
   @override
   void initState() {
     super.initState();
@@ -64,16 +68,13 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
               const SnackBar(content: Text('Journal menu is coming soon.')),
             ),
           ),
-          // Figma: 16 px gap, then the heading has 10 px on top.
-          const SizedBox(height: 26),
-          const Text(
-            'Timeline',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              height: 1.2,
-              color: AppColors.forest,
-            ),
+          const SizedBox(height: 16),
+          TimelineHeading(
+            oldestFirst: _oldestFirst,
+            // Hidden once we know there is nothing to sort.
+            onToggle: detail != null && detail.entries.isEmpty
+                ? null
+                : () => setState(() => _oldestFirst = !_oldestFirst),
           ),
           const SizedBox(height: 16),
           ..._body(journal, detail),
@@ -106,9 +107,10 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
         ],
       ];
     }
+    final entries = _oldestFirst ? detail.entries.reversed : detail.entries;
     // Plain dates for now; the real entry cards come in a later step.
     return [
-      for (final entry in detail.entries)
+      for (final entry in entries)
         ListTile(
           title: Text('${longDate(entry.date)} · ${timeText(entry.time)}'),
         ),
