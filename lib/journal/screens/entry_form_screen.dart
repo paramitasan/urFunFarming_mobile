@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/journal/format.dart';
 import 'package:urfunfarming_mobile/journal/journal_colors.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
+import 'package:urfunfarming_mobile/journal/widgets/choice_chips.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_fields.dart';
 import 'package:urfunfarming_mobile/journal/widgets/stage_header.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
@@ -28,10 +29,17 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   DateTime _date = jakartaDate();
   TimeOfDay _time = TimeOfDay.now();
   final _height = TextEditingController();
+  final _observation = TextEditingController();
+
+  // Like the website: the stage the plant was at last time, or seedling
+  // for the first entry, and healthy.
+  late Stage _stage = widget.detail.latest?.stage ?? Stage.seedling;
+  Health _health = Health.healthy;
 
   @override
   void dispose() {
     _height.dispose();
+    _observation.dispose();
     super.dispose();
   }
 
@@ -79,6 +87,31 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
             const _RequiredNote(),
             _dateAndTime(),
             _heightField(),
+            _ChipsBox(
+              label: 'Growth stage',
+              child: StagePicker(
+                selected: _stage,
+                onSelected: (stage) => setState(() => _stage = stage),
+              ),
+            ),
+            _ChipsBox(
+              label: 'Plant health',
+              child: HealthPicker(
+                selected: _health,
+                onSelected: (health) => setState(() => _health = health),
+              ),
+            ),
+            FieldBox(
+              label: 'Observation',
+              required: true,
+              helper: 'Include what you did, like watering or pruning.',
+              child: JournalTextField(
+                controller: _observation,
+                hint: 'What did you notice? New leaves, flowers, fruit, '
+                    'pests, color changes...',
+                multiline: true,
+              ),
+            ),
           ],
         ),
       ],
@@ -136,6 +169,22 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
           FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
         ],
       ),
+    );
+  }
+}
+
+/// A label over a row of chips. Figma keeps 6 px between them.
+class _ChipsBox extends StatelessWidget {
+  const _ChipsBox({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [FieldLabel(label), const SizedBox(height: 6), child],
     );
   }
 }
