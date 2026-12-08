@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card_skeleton.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
+import 'package:urfunfarming_mobile/journal/widgets/journal_search_field.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
 /// Figma: Plant journal · List. The grower's journals, one card per plant.
@@ -37,6 +38,15 @@ class JournalListScreen extends StatelessWidget {
           Text(
             'Hi $name, how are your plants today?',
             style: const TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
+          const SizedBox(height: 14),
+          JournalSearchField(
+            initialText: journal.query,
+            onChanged: journal.search,
+            // The filters sheet comes after the Django filters change.
+            onFilters: () => ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Filters are coming soon.')),
+            ),
           ),
           const SizedBox(height: 14),
           ..._body(context, journal),
