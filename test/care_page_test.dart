@@ -104,13 +104,12 @@ void main() {
     await tester.pumpWidget(carePage(careApi([])));
     await tester.pumpAndSettle();
 
-    expect(find.text('Water the mint'), findsOneWidget);
-    expect(find.text('Cherry tomato · Balcony rack, Tebet'), findsOneWidget);
-    expect(find.textContaining('9 Dec · 07:00'), findsOneWidget);
-    // The weather card: the slot of today, then the summary under it.
+    // The weather card: the slot of today, the summary under it, then the
+    // source line BMKG asks for.
     expect(find.text('07:00'), findsOneWidget);
     expect(find.text('30°'), findsOneWidget);
     expect(find.text('No rain expected today.'), findsOneWidget);
+    expect(find.text('Source: BMKG'), findsOneWidget);
     expect(find.textContaining('rain up to 2 mm'), findsOneWidget);
     // Counters out of totals, in the website's order, To do first.
     expect(find.text('To do (1)'), findsOneWidget);
@@ -118,6 +117,13 @@ void main() {
     expect(find.text('Completed (1)'), findsOneWidget);
     expect(find.text('All (2)'), findsOneWidget);
     expect(find.text('Soonest first'), findsOneWidget);
+
+    // The tasks sit below the fold in the 800x600 test window.
+    await tester.drag(find.byType(ListView), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(find.text('Water the mint'), findsOneWidget);
+    expect(find.text('Cherry tomato · Balcony rack, Tebet'), findsOneWidget);
+    expect(find.textContaining('9 Dec · 07:00'), findsOneWidget);
   });
 
   testWidgets('page and form lay out on a phone screen', (tester) async {
@@ -176,7 +182,10 @@ void main() {
     await tester.pumpWidget(carePage(careApi(asked)));
     await tester.pumpAndSettle();
 
-    // The menu sits below the fold in the 800x600 test window.
+    // The menu sits below the fold in the 800x600 test window, and a row
+    // that far down is not built yet, so scroll before reaching for it.
+    await tester.drag(find.byType(ListView), const Offset(0, -200));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byTooltip('Task actions'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Task actions'));

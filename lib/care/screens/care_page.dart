@@ -341,7 +341,16 @@ class _WeatherCard extends StatelessWidget {
                                   color: colors.onSurfaceVariant),
                               const SizedBox(width: 6),
                               Expanded(child: Text(w.summary, style: muted))
-                            ]))
+                            ])),
+                      // BMKG requires attribution wherever its data is shown,
+                      // the same line the website's weather card carries.
+                      Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text('Source: BMKG',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: colors.onSurfaceVariant)))
                     ]);
               })
         ]));
