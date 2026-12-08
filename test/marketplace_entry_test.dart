@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/marketplace/market_screen.dart';
 import 'package:urfunfarming_mobile/screens/app_shell.dart';
+import 'package:urfunfarming_mobile/screens/home_visitor.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/grower_tools_bar.dart';
 import 'package:urfunfarming_mobile/widgets/main_nav_bar.dart';
@@ -29,8 +30,8 @@ void main() {
     Finder tab(String label) => find.descendant(
         of: find.byType(MainNavBar), matching: find.text(label));
     await tester.pumpAndSettle();
-    expect(paths, ['/api/marketplace/listings/'], reason: 'Home listings');
-    paths.clear();
+    // Home's listings sit below How it works, off the first screen.
+    expect(paths, isEmpty);
 
     await tester.tap(tab('Market'));
     await tester.pumpAndSettle();
@@ -61,7 +62,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MarketScreen), findsNothing);
     // Back on Home, as a visitor.
-    expect(find.text('Around the neighborhood'), findsOneWidget);
+    expect(find.byType(HomeHero), findsOneWidget);
     expect(find.byType(AppBar), findsOneWidget);
   });
 }

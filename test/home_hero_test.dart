@@ -59,7 +59,8 @@ void main() {
     expect(find.text(headline), findsOneWidget);
     expect(find.textContaining('Good '), findsNothing);
     expect(find.text('Growing tools'), findsNothing);
-    expect(find.text('Around the neighborhood'), findsOneWidget);
+    // The hero's buttons lead to the neighborhood; the tiles are for users.
+    expect(find.text('Around the neighborhood'), findsNothing);
   });
 
   testWidgets('a logged-in grower gets the greeting, not the hero',
@@ -193,10 +194,9 @@ void main() {
     await tester.pumpWidget(visitorShell());
     await tester.pumpAndSettle();
     expect(
-        tester.getTopLeft(find.text('Around the neighborhood')).dy -
+        tester.getTopLeft(find.byType(HowItWorks)).dy -
             tester.getBottomLeft(find.byType(HomeHero)).dy,
         28);
-    expect(find.byType(HowItWorks), findsOneWidget);
 
     await tester.pumpWidget(MaterialApp(
         theme: appTheme(),

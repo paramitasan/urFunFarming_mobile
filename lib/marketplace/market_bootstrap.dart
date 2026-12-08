@@ -14,8 +14,7 @@ MarketApi createMarketApi() =>
 /// under /app/ next to the Django API on the same origin.
 String marketOrigin({bool isWeb = kIsWeb, Uri? page}) {
   final location = page ?? Uri.base;
-  final underApp =
-      location.path == '/app' || location.path.startsWith('/app/');
+  final underApp = location.path == '/app' || location.path.startsWith('/app/');
   return isWeb && underApp ? location.origin : apiBaseUrl;
 }
 
