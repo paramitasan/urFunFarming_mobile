@@ -75,6 +75,34 @@ class JournalProvider extends ChangeNotifier {
     loadList();
   }
 
+  // One plant's timeline.
+  LoadStatus detailStatus = LoadStatus.loading;
+  String detailError = '';
+  PlantDetail? detail;
+
+  // Same idea as _listAsked, for the timeline.
+  int _detailAsked = 0;
+
+  /// Loads one plant with all its entries, newest first.
+  Future<void> loadDetail(int plantId) async {
+    final asked = ++_detailAsked;
+    detailStatus = LoadStatus.loading;
+    // Opening another plant must not show the last one while loading.
+    if (detail?.plant.id != plantId) detail = null;
+    notifyListeners();
+    try {
+      final result = await api.plant(plantId);
+      if (asked != _detailAsked) return;
+      detail = result;
+      detailStatus = LoadStatus.success;
+    } on MarketFailure catch (e) {
+      if (asked != _detailAsked) return;
+      detailError = e.message;
+      detailStatus = LoadStatus.error;
+    }
+    notifyListeners();
+  }
+
   // Leaving the Journal tab closes the provider while a load may still be
   // running; its answer must not notify a closed provider.
   bool _closed = false;
