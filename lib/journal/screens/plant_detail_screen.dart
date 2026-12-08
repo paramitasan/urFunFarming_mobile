@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
+import 'package:urfunfarming_mobile/journal/screens/entry_form_screen.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_menu_sheet.dart';
@@ -102,6 +103,14 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
     }
   }
 
+  void _newEntry(PlantDetail detail) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EntryFormScreen(detail: detail),
+      ),
+    );
+  }
+
   Future<void> _openEntryMenu(JournalEntry entry) async {
     final choice = await showEntryMenu(context, entry);
     if (!mounted || choice == null) return;
@@ -161,10 +170,7 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
           message: 'Log the first entry for ${detail.plant.name} to start '
               'its timeline.',
           buttonLabel: 'Add first entry',
-          // The new entry form comes in the next piece.
-          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('New entry is coming soon.')),
-          ),
+          onPressed: () => _newEntry(detail),
         ),
       ];
     }

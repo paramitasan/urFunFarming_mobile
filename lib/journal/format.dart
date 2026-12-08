@@ -11,6 +11,16 @@ String shortDate(DateTime date) => '${date.day} ${_months[date.month - 1]}';
 /// "24 Oct 2026", used on the timeline.
 String longDate(DateTime date) => '${shortDate(date)} ${date.year}';
 
+const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// "Mon, 7 Dec 2026", used in the form's date picker field.
+String pickerDate(DateTime date) =>
+    '${_days[date.weekday - 1]}, ${longDate(date)}';
+
+/// The API's "07:30" from an hour and minute.
+String apiTime(int hour, int minute) =>
+    '${'$hour'.padLeft(2, '0')}:${'$minute'.padLeft(2, '0')}';
+
 /// "07:30" from the API becomes "07.30", like on the website.
 String timeText(String time) => time.replaceAll(':', '.');
 

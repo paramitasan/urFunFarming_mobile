@@ -17,16 +17,19 @@ class StageHeader extends StatelessWidget {
     required this.stage,
     required this.name,
     required this.gardenName,
-    required this.onBack,
+    this.onBack,
     this.onMenu,
     this.loading = false,
+    this.caption,
   });
 
   /// Null when the plant has no entries yet.
   final Stage? stage;
   final String name;
   final String gardenName;
-  final VoidCallback onBack;
+
+  /// Goes back. Needed when there is no [caption].
+  final VoidCallback? onBack;
 
   /// Opens the journal menu. Not tappable while loading. Null hides it
   /// (not the owner).
@@ -35,6 +38,10 @@ class StageHeader extends StatelessWidget {
   /// Figma: Stage header (loading). White bars instead of the name and
   /// garden; the colour is already known from the list.
   final bool loading;
+
+  /// Figma: the form headers, e.g. "New entry for". A small line above
+  /// the name instead of the back and menu buttons.
+  final String? caption;
 
   @override
   Widget build(BuildContext context) {
@@ -61,16 +68,31 @@ class StageHeader extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Figma pulls the name 6 px up under the 40 px top bar,
-                  // so the bar takes 34 px and its buttons hang over.
-                  SizedBox(
-                    height: 34,
-                    child: OverflowBox(
-                      alignment: Alignment.topCenter,
-                      maxHeight: 40,
-                      child: _topBar(),
+                  if (caption case final caption?) ...[
+                    Text(
+                      caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        height: 1.5,
+                        color: _ink.withAlpha(230), // 90%
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 10),
+                  ] else
+                    // Figma pulls the name 6 px up under the 40 px top
+                    // bar, so the bar takes 34 px and its buttons hang
+                    // over.
+                    SizedBox(
+                      height: 34,
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        maxHeight: 40,
+                        child: _topBar(),
+                      ),
+                    ),
                   loading
                       ? _NameLoading(grey: stage == null)
                       : _nameAndGarden(),
