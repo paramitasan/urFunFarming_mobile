@@ -70,11 +70,16 @@ class CarePlanting {
 /// The three weather limits from /api/care/settings/.
 class CareLimits {
   final double maxRainMm, maxTempC, maxWindKmh;
+
+  /// What "Reset to defaults" puts back, by the server's field names. Read
+  /// off the model there, so it cannot drift from the website's button.
+  final Map<String, double> defaults;
   final String updatedAt;
   CareLimits.fromJson(Json j)
       : maxRainMm = _real(j['max_rain_mm']),
         maxTempC = _real(j['max_temp_c']),
         maxWindKmh = _real(j['max_wind_kmh']),
+        defaults = (j['defaults'] as Json).map((k, v) => MapEntry(k, _real(v))),
         updatedAt = j['updated_at'] as String;
 }
 

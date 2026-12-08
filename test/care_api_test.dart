@@ -55,6 +55,7 @@ const sampleSettings = {
   'max_rain_mm': 2,
   'max_temp_c': 32,
   'max_wind_kmh': 15,
+  'defaults': {'max_rain_mm': 2, 'max_temp_c': 32, 'max_wind_kmh': 15},
   'updated_at': '2026-12-07T10:00:00+07:00'
 };
 const sampleSlot = {
@@ -207,6 +208,15 @@ void main() {
 
     expect(task.targetTime, isNull);
     expect(task.notes, 'Only in the morning');
+  });
+
+  test('the limits carry the defaults the reset button puts back', () async {
+    final api = CareApi(
+        Uri.parse(root), MockClient((r) async => reply(sampleSettings)));
+    final limits = await api.limits();
+    expect(limits.maxRainMm, 2);
+    expect(limits.defaults,
+        {'max_rain_mm': 2.0, 'max_temp_c': 32.0, 'max_wind_kmh': 15.0});
   });
 
   test('plantings, limits and slots read as in the contract', () async {
