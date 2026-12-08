@@ -91,8 +91,8 @@ class _CarePageState extends State<CarePage> {
         context: context,
         builder: (ctx) => AlertDialog(
                 title: const Text('Delete this task?'),
-                content: Text(
-                    '“${task.title}” will be removed. This can’t be undone.'),
+                content: Text('“${task.title}”, ${dueLine(task)}, will '
+                    'be removed. This can’t be undone.'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
@@ -367,7 +367,7 @@ class _Slot extends StatelessWidget {
     // good means the slot stays inside all three limits: the green hour of
     // the website.
     return Container(
-        width: 76,
+        width: 104,
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
         decoration: BoxDecoration(
             color: slot.good
@@ -384,7 +384,20 @@ class _Slot extends StatelessWidget {
           Icon(weatherIcon(slot.kind), size: 20, color: colors.onSurface),
           const SizedBox(height: 4),
           Text('${slot.temp.round()}°', style: const TextStyle(fontSize: 12)),
-          if (slot.good) Icon(Icons.check, size: 14, color: colors.primary)
+          Text(slot.description,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+          // Rain and wind, the two readings the website lists under the hour
+          Text(
+              '${slot.rainMm.toStringAsFixed(1)} mm · '
+              '${slot.windKmh.round()} km/h',
+              style: TextStyle(fontSize: 10, color: colors.onSurfaceVariant)),
+          if (slot.good)
+            Icon(Icons.check,
+                size: 14,
+                color: colors.primary,
+                semanticLabel: 'Meets your limits')
         ]));
   }
 }
@@ -462,6 +475,20 @@ class _TaskCard extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: text.titleMedium),
+                        if (t.notes.isNotEmpty)
+                          Row(children: [
+                            Icon(Icons.lock_outline,
+                                size: 13,
+                                color: colors.onSurfaceVariant,
+                                semanticLabel: 'Private note'),
+                            const SizedBox(width: 4),
+                            Expanded(
+                                child: Text(t.notes,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.bodySmall?.copyWith(
+                                        color: colors.onSurfaceVariant)))
+                          ]),
                         Text(t.plantingLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -527,6 +554,16 @@ class _LimitsSheetState extends State<_LimitsSheet> {
     super.dispose();
   }
 
+  // Fills the fields again, nothing is saved until Save limits.
+  void reset() {
+    final back = widget.limits.defaults;
+    for (final f in fields.entries) {
+      final value = back[f.key];
+      if (value != null) f.value.text = shortNumber(value);
+    }
+    form.currentState?.validate();
+  }
+
   Future<void> save() async {
     if (busy || !form.currentState!.validate()) return;
     setState(() {
@@ -580,9 +617,15 @@ class _LimitsSheetState extends State<_LimitsSheet> {
             limit('max_wind_kmh', 'Max wind', 'km/h'),
             if (error.isNotEmpty) CareProblem(error),
             const SizedBox(height: 14),
-            FilledButton(
-                onPressed: busy ? null : save,
-                child: Text(busy ? 'Saving…' : 'Save limits'))
+            Row(children: [
+              TextButton(
+                  onPressed: busy ? null : reset,
+                  child: const Text('Reset to defaults')),
+              const Spacer(),
+              FilledButton(
+                  onPressed: busy ? null : save,
+                  child: Text(busy ? 'Saving…' : 'Save limits'))
+            ])
           ])));
 }
 
@@ -647,6 +690,19 @@ String targetLine(CareTask task) {
   if (day == null) return '${task.targetDate}$time'; // unexpected shape: as is
   return '${_weekdays[day.weekday - 1]}, ${day.day} '
       '${_months[day.month - 1]}$time';
+}
+
+/// "due today" or "due Tue, 9 Dec", the way the website's delete dialog
+/// names the task it is about to remove.
+String dueLine(CareTask task, {DateTime? today}) {
+  final day = DateTime.tryParse(task.targetDate);
+  if (day == null) return 'due ${task.targetDate}'; // unexpected shape: as is
+  final now = today ?? DateTime.now();
+  if (day.year == now.year && day.month == now.month && day.day == now.day) {
+    return 'due today';
+  }
+  return 'due ${_weekdays[day.weekday - 1]}, ${day.day} '
+      '${_months[day.month - 1]}';
 }
 
 /// "07:00" out of the slot's ISO time with the Jakarta offset.

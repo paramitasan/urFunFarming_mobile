@@ -27,7 +27,7 @@ const sampleTask = {
   'title': 'Water the mint',
   'target_date': '2026-12-09',
   'target_time': '07:00',
-  'notes': '',
+  'notes': 'Soak until it drains from the bottom.',
   'status': 'todo',
   'status_label': 'To do',
   'created_at': '2026-12-07T10:00:00+07:00',
@@ -64,6 +64,7 @@ const sampleSettings = {
   'max_rain_mm': 2,
   'max_temp_c': 32,
   'max_wind_kmh': 15,
+  'defaults': {'max_rain_mm': 2, 'max_temp_c': 32, 'max_wind_kmh': 15},
   'updated_at': '2026-12-07T10:00:00+07:00'
 };
 const samplePlantings = {
@@ -110,6 +111,9 @@ void main() {
     expect(find.text('30°'), findsOneWidget);
     expect(find.text('No rain expected today.'), findsOneWidget);
     expect(find.text('Source: BMKG'), findsOneWidget);
+    // Each hour carries its description and the two readings, as on the website
+    expect(find.text('Sunny'), findsOneWidget);
+    expect(find.text('0.0 mm · 5 km/h'), findsOneWidget);
     expect(find.textContaining('rain up to 2 mm'), findsOneWidget);
     // Counters out of totals, in the website's order, To do first.
     expect(find.text('To do (1)'), findsOneWidget);
@@ -124,6 +128,16 @@ void main() {
     expect(find.text('Water the mint'), findsOneWidget);
     expect(find.text('Cherry tomato · Balcony rack, Tebet'), findsOneWidget);
     expect(find.textContaining('9 Dec · 07:00'), findsOneWidget);
+    // The private note sits under the title, shortened, behind a lock
+    expect(find.textContaining('Soak until it drains'), findsOneWidget);
+    expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+  });
+
+  test('a completion target reads as the website names it', () {
+    final task = CareTask.fromJson(
+        jsonDecode(jsonEncode(sampleTask)) as Json); // 9 December
+    expect(dueLine(task, today: DateTime(2026, 12, 9)), 'due today');
+    expect(dueLine(task, today: DateTime(2026, 12, 8)), 'due Wed, 9 Dec');
   });
 
   testWidgets('page and form lay out on a phone screen', (tester) async {
@@ -193,6 +207,8 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Delete this task?'), findsOneWidget);
+    // The dialog names the task and when it was due, as the website's does
+    expect(find.textContaining('“Water the mint”, due '), findsOneWidget);
 
     await tester.tap(find.text('Delete task'));
     await tester.pumpAndSettle();
@@ -200,6 +216,24 @@ void main() {
         asked.any(
             (r) => r.method == 'DELETE' && r.url.path == '/api/care/tasks/1/'),
         isTrue);
+  });
+
+  testWidgets('reset puts the server\'s defaults back into the fields',
+      (tester) async {
+    await tester.pumpWidget(carePage(careApi([])));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+
+    final rain = find.widgetWithText(TextFormField, '2');
+    await tester.enterText(rain, '9');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, '9'), findsOneWidget);
+
+    await tester.tap(find.text('Reset to defaults'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, '9'), findsNothing);
+    expect(find.widgetWithText(TextFormField, '2'), findsOneWidget);
   });
 
   testWidgets('the form does not save without a completion target',
