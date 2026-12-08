@@ -33,6 +33,28 @@ class JournalApi {
     return JournalListPage.fromJson(_json(response));
   }
 
+  /// Every plant the grower owns, for the plant dropdown. Not paged.
+  Future<List<JournalPlant>> myPlants() async {
+    final response = await _authed('GET', '/api/journal/my-plants/');
+    return JournalListPage.fromJson(_json(response)).plants;
+  }
+
+  /// One plant with all its entries. Anyone may open a public journal, so
+  /// the token is only sent when someone is logged in.
+  Future<PlantDetail> plant(int id) async {
+    final path = '/api/journal/plants/$id/';
+    final response = market.session == null
+        ? await _send('GET', path)
+        : await _authed('GET', path);
+    return PlantDetail.fromJson(_json(response));
+  }
+
+  /// One entry, to fill in the edit form.
+  Future<JournalEntry> entry(int id) async {
+    final response = await _authed('GET', '/api/journal/entries/$id/');
+    return JournalEntry.fromJson(_json(response));
+  }
+
   // A call with the saved token. A token the server no longer knows is
   // forgotten, so the app shows a visitor again.
   Future<http.Response> _authed(String method, String path,
