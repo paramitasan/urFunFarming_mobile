@@ -9,14 +9,38 @@ import 'package:urfunfarming_mobile/journal/widgets/journal_search_field.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
 /// Figma: Plant journal · List. The grower's journals, one card per plant.
-class JournalListScreen extends StatelessWidget {
+class JournalListScreen extends StatefulWidget {
   const JournalListScreen({super.key});
+
+  @override
+  State<JournalListScreen> createState() => _JournalListScreenState();
+}
+
+class _JournalListScreenState extends State<JournalListScreen> {
+  // Starts with the provider's search, so it shows again after coming back.
+  late final _search =
+      TextEditingController(text: context.read<JournalProvider>().query);
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _search.clear();
+    context.read<JournalProvider>().clearSearch();
+  }
 
   @override
   Widget build(BuildContext context) {
     // watch: rebuild whenever the provider calls notifyListeners().
     final journal = context.watch<JournalProvider>();
     final name = journal.api.market.session?.name ?? '';
+    // Figma: with no journals at all there is nothing to search.
+    final noJournals = journal.listStatus == LoadStatus.success &&
+        journal.plants.isEmpty &&
+        journal.query.isEmpty;
     return RefreshIndicator(
       onRefresh: journal.refresh,
       child: ListView(
@@ -40,22 +64,24 @@ class JournalListScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 14),
-          JournalSearchField(
-            initialText: journal.query,
-            onChanged: journal.search,
-            // The filters sheet comes after the Django filters change.
-            onFilters: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Filters are coming soon.')),
+          if (!noJournals) ...[
+            JournalSearchField(
+              controller: _search,
+              onChanged: journal.search,
+              // The filters sheet comes after the Django filters change.
+              onFilters: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Filters are coming soon.')),
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          ..._body(context, journal),
+            const SizedBox(height: 14),
+          ],
+          ..._body(journal),
         ],
       ),
     );
   }
 
-  List<Widget> _body(BuildContext context, JournalProvider journal) {
+  List<Widget> _body(JournalProvider journal) {
     switch (journal.listStatus) {
       case LoadStatus.loading:
         return [
@@ -74,6 +100,20 @@ class JournalListScreen extends StatelessWidget {
           ),
         ];
       case LoadStatus.success:
+        if (journal.plants.isEmpty && journal.query.isNotEmpty) {
+          return [
+            JournalEmptyCard(
+              plain: true,
+              icon: 'assets/icons/journal_no_results.svg',
+              iconSize: 30,
+              title: 'No journals match "${journal.query}"',
+              message: 'Check the spelling, or search by plant name, garden '
+                  'or something you wrote in a note.',
+              buttonLabel: 'Clear search',
+              onPressed: _clearSearch,
+            ),
+          ];
+        }
         if (journal.plants.isEmpty) {
           return [
             JournalEmptyCard(

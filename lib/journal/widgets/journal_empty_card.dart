@@ -8,6 +8,9 @@ import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 /// Figma: Mobile / Empty state. A card with an icon, a title, a message
 /// and one button. Used for no journals, no plants, no entries, and for
 /// a load that failed (with Retry).
+///
+/// [plain] is the "search, no results" look: no card behind it, a white
+/// icon circle and a little more room on top.
 class JournalEmptyCard extends StatelessWidget {
   const JournalEmptyCard({
     super.key,
@@ -15,33 +18,41 @@ class JournalEmptyCard extends StatelessWidget {
     required this.message,
     required this.buttonLabel,
     required this.onPressed,
+    this.icon = 'assets/icons/journal_sprout.svg',
+    this.iconSize = 34,
+    this.plain = false,
   });
 
   final String title;
   final String message;
   final String buttonLabel;
   final VoidCallback? onPressed;
+  final String icon;
+  final double iconSize;
+  final bool plain;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-      ),
+      padding: EdgeInsets.fromLTRB(24, plain ? 40 : 32, 24, 28),
+      decoration: plain
+          ? null
+          : BoxDecoration(
+              color: AppColors.surface,
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+            ),
       child: Column(
         children: [
           Container(
             width: 72,
             height: 72,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: AppColors.background,
+            decoration: BoxDecoration(
+              color: plain ? AppColors.surface : AppColors.background,
               shape: BoxShape.circle,
             ),
-            child: const SvgIcon('assets/icons/journal_sprout.svg', size: 34),
+            child: SvgIcon(icon, size: iconSize),
           ),
           const SizedBox(height: 12),
           Text(

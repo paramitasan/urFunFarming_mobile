@@ -67,6 +67,14 @@ class JournalProvider extends ChangeNotifier {
     });
   }
 
+  /// "Clear search": all journals again, right away.
+  void clearSearch() {
+    _searchWait?.cancel();
+    query = '';
+    page = 1;
+    loadList();
+  }
+
   // Leaving the Journal tab closes the provider while a load may still be
   // running; its answer must not notify a closed provider.
   bool _closed = false;

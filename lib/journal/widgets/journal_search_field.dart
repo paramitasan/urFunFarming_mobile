@@ -6,31 +6,18 @@ import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
 /// Figma: the list's search row. A round field with a search icon on the
 /// left and the filter button inside on the right.
-class JournalSearchField extends StatefulWidget {
+class JournalSearchField extends StatelessWidget {
   const JournalSearchField({
     super.key,
-    required this.initialText,
+    required this.controller,
     required this.onChanged,
     required this.onFilters,
   });
 
-  /// The search already in the provider, so it shows again after a reload.
-  final String initialText;
+  /// Owned by the list screen, so "Clear search" can empty the box.
+  final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final VoidCallback onFilters;
-
-  @override
-  State<JournalSearchField> createState() => _JournalSearchFieldState();
-}
-
-class _JournalSearchFieldState extends State<JournalSearchField> {
-  late final _text = TextEditingController(text: widget.initialText);
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,8 +36,8 @@ class _JournalSearchFieldState extends State<JournalSearchField> {
           const SizedBox(width: 12),
           Expanded(
             child: TextField(
-              controller: _text,
-              onChanged: widget.onChanged,
+              controller: controller,
+              onChanged: onChanged,
               textInputAction: TextInputAction.search,
               style: textStyle,
               decoration: InputDecoration.collapsed(
@@ -60,7 +47,7 @@ class _JournalSearchFieldState extends State<JournalSearchField> {
             ),
           ),
           IconButton(
-            onPressed: widget.onFilters,
+            onPressed: onFilters,
             tooltip: 'Filters',
             constraints: const BoxConstraints.tightFor(width: 36, height: 36),
             padding: EdgeInsets.zero,
