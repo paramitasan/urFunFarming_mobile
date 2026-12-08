@@ -7,6 +7,8 @@ import 'package:urfunfarming_mobile/auth/login_sheet.dart';
 import 'package:urfunfarming_mobile/auth/screens/login_page.dart';
 import 'package:urfunfarming_mobile/auth/screens/profile_page.dart';
 import 'package:urfunfarming_mobile/auth/screens/register_page.dart';
+import 'package:urfunfarming_mobile/care/care_api.dart';
+import 'package:urfunfarming_mobile/care/care_bootstrap.dart';
 import 'package:urfunfarming_mobile/care/screens/care_page.dart';
 import 'package:urfunfarming_mobile/explore/screens/explore_page.dart';
 import 'package:urfunfarming_mobile/forum/screens/forum_page.dart';
@@ -185,9 +187,21 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  // One care API as well. All of /api/care/ is grower-only, and the app's
+  // single sign-in lives in MarketApi, so care reads the token from there
+  // and hands a rejected one back, so the bars fall to visitor like elsewhere.
+  CareApi? _ownedCareApi;
+  CareApi get _careApi => _ownedCareApi ??= createCareApi(
+      readToken: () => _marketApi.session?.token,
+      onUnauthorized: (token) {
+        if (_marketApi.session?.token == token) _marketApi.session = null;
+        _syncSession();
+      });
+
   @override
   void dispose() {
     _ownedMarketApi?.client.close();
+    _ownedCareApi?.client.close();
     super.dispose();
   }
 
@@ -262,7 +276,7 @@ class _AppShellState extends State<AppShell> {
       AppDestination.explore => const ExplorePage(),
       AppDestination.gardens => const GardensPage(),
       AppDestination.journal => const JournalPage(),
-      AppDestination.care => const CarePage(),
+      AppDestination.care => CarePage(api: _careApi),
     };
   }
 
