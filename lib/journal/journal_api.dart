@@ -55,6 +55,75 @@ class JournalApi {
     return JournalEntry.fromJson(_json(response));
   }
 
+  /// Makes the plant's journal public or private. Returns the server's
+  /// message for the SnackBar.
+  Future<String> setVisibility(int plantId, bool isPublic) async {
+    final response = await _authed(
+        'POST', '/api/journal/plants/$plantId/visibility/',
+        body: {'is_public': isPublic});
+    final body = _json(response);
+    return body['message'] as String? ??
+        (isPublic ? 'The journal is now public.' : 'The journal is now private.');
+  }
+
+  /// Saves a new entry. Throws [FormFailure] when the server turns it down.
+  Future<JournalEntry> createEntry({
+    required int plantId,
+    required DateTime date,
+    required String time,
+    required double heightCm,
+    required Stage stage,
+    required Health health,
+    required String observation,
+    List<String> photoUrls = const [],
+  }) async {
+    final response = await _authed('POST', '/api/journal/entries/', body: {
+      'planting': plantId,
+      ..._entryBody(date, time, heightCm, stage, health, observation),
+      'photo_urls': photoUrls,
+    });
+    return JournalEntry.fromJson(_json(response));
+  }
+
+  /// Saves changes to an entry. [removePhotos] are the ids of photos to
+  /// delete. Throws [FormFailure] when the server turns it down.
+  Future<JournalEntry> updateEntry(
+    int id, {
+    required DateTime date,
+    required String time,
+    required double heightCm,
+    required Stage stage,
+    required Health health,
+    required String observation,
+    List<String> photoUrls = const [],
+    List<int> removePhotos = const [],
+  }) async {
+    final response = await _authed('PUT', '/api/journal/entries/$id/', body: {
+      ..._entryBody(date, time, heightCm, stage, health, observation),
+      'photo_urls': photoUrls,
+      'remove_photos': removePhotos,
+    });
+    return JournalEntry.fromJson(_json(response));
+  }
+
+  /// Deletes an entry and its photos. The server answers 204, no body.
+  Future<void> deleteEntry(int id) async {
+    final response = await _authed('DELETE', '/api/journal/entries/$id/');
+    if (response.statusCode != 204) _json(response);
+  }
+
+  // The fields new and edited entries share, in the API's format.
+  Json _entryBody(DateTime date, String time, double heightCm, Stage stage,
+          Health health, String observation) =>
+      {
+        'date': dateText(date), // "2026-10-24"
+        'time': time, // "07:30"
+        'height_cm': heightCm,
+        'stage': stage.api,
+        'health': health.api,
+        'observation': observation.trim(),
+      };
+
   // A call with the saved token. A token the server no longer knows is
   // forgotten, so the app shows a visitor again.
   Future<http.Response> _authed(String method, String path,
