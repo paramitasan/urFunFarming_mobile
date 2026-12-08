@@ -233,7 +233,8 @@ void main() {
 
   testWidgets('a sign-in on a listing opened from Home shows on return',
       (tester) async {
-    tester.view.physicalSize = const Size(390, 1600);
+    // Tall enough to build the listings below How it works.
+    tester.view.physicalSize = const Size(390, 2600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final server = FakeServer()..listings = 1;

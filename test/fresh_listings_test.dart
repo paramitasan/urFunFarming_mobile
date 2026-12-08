@@ -47,7 +47,8 @@ MarketApi apiWith(Future<http.Response> Function(http.Request) handler) =>
     MarketApi(Uri.parse('https://example.test'), MockClient(handler));
 
 Future<void> pumpHome(WidgetTester tester, MarketApi api) async {
-  tester.view.physicalSize = const Size(390, 1400);
+  // Tall enough to build the listings, which sit below How it works.
+  tester.view.physicalSize = const Size(390, 2600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
@@ -76,7 +77,9 @@ void main() {
     expect(find.byType(ListingCardPlaceholder), findsNothing);
     expect(find.byType(ListingCard), findsNWidgets(2));
     expect(find.text('Harvest 1'), findsOneWidget);
-    expect(paths, ['/api/marketplace/listings/']);
+    // One listings request; the forum preview below asks for its own.
+    expect(paths.where((p) => p.startsWith('/api/marketplace/')),
+        ['/api/marketplace/listings/']);
   });
 
   const failed = 'Couldn’t load the listings. Try again later.';
@@ -136,19 +139,27 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: appTheme(),
       home: AppShell(
-        marketApi: apiWith((_) async {
-          catalogCalls++;
+        marketApi: apiWith((r) async {
+          // The forum preview below asks too; only count the listings.
+          if (r.url.path == '/api/marketplace/listings/') catalogCalls++;
           return catalogOf(3);
         }),
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+    // Below How it works, so they load once scrolled near.
+    expect(catalogCalls, 0);
+    await tester.scrollUntilVisible(find.text(heading), 300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 300));
     expect(catalogCalls, 1);
 
-    await tester.tap(find.text('See all'));
+    // The first See all is the listings'; the forum has one too.
+    await tester.ensureVisible(find.text('See all').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See all').first);
     await tester.pumpAndSettle();
     expect(find.byType(MarketScreen), findsOneWidget);
   });
@@ -158,8 +169,9 @@ void main() {
     await pumpHome(tester, apiWith((r) async => catalogOf(2)));
     await tester.pumpAndSettle();
     final title = tester.getRect(find.text(heading));
-    final label = tester.getRect(find.text('See all'));
-    final button = tester.getRect(find.widgetWithText(TextButton, 'See all'));
+    final label = tester.getRect(find.text('See all').first);
+    final button =
+        tester.getRect(find.widgetWithText(TextButton, 'See all').first);
 
     expect(button.height, greaterThanOrEqualTo(44));
     expect(button.width, greaterThanOrEqualTo(44));
@@ -174,7 +186,7 @@ void main() {
       (tester) async {
     await pumpHome(tester, apiWith((r) async => catalogOf(2)));
     await tester.pumpAndSettle();
-    final label = find.text('See all');
+    final label = find.text('See all').first;
     final pill = find.ancestor(of: label, matching: find.byType(DecoratedBox));
     Color fill() =>
         (tester.widget<DecoratedBox>(pill.first).decoration as ShapeDecoration)
@@ -193,7 +205,8 @@ void main() {
     final shown = tester.getRect(pill.first);
     // 2 px above and below the words, not the 44 px tap area.
     expect(shown.height, moreOrLessEquals(words.height + 4, epsilon: 0.5));
-    expect(tester.getSize(find.widgetWithText(TextButton, 'See all')).height,
+    expect(
+        tester.getSize(find.widgetWithText(TextButton, 'See all').first).height,
         greaterThanOrEqualTo(44));
     // Still lines up as before: the words end 4 px inside the edge.
     expect(words.right, 390 - 20 - 4);

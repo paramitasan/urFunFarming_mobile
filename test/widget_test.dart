@@ -21,7 +21,9 @@ void main() {
     await tester.pumpWidget(MyApp(marketApi: api));
     await tester.pumpAndSettle();
     expect(find.byType(MaterialApp), findsOneWidget);
-    expect(paths, ['/api/marketplace/listings/']);
+    // A visitor's listings sit below How it works and load when scrolled
+    // near, so starting asks the server nothing.
+    expect(paths, isEmpty);
     expect(tester.takeException(), isNull);
   });
 }
