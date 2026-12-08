@@ -87,3 +87,24 @@ const cardBorder = Color(0xFFD6E6D8);
 /// The grey ring on a card when the plant has no entries yet.
 const emptyRingFill = Color(0xFFF1F6EE);
 const emptyRingDash = Color(0x73386C5F); // muted at 45%
+
+/// Figma: the dot on a form chip ("stage/*/dot"). A little different from
+/// the solid colour of the stripe.
+extension StageDot on Stage {
+  Color get dot => switch (this) {
+        Stage.seedling => const Color(0xFF7FB24A),
+        Stage.vegetative => const Color(0xFF2F8F63),
+        Stage.flowering => const Color(0xFFD2668F),
+        Stage.fruiting => const Color(0xFFE08A36),
+        Stage.harvested => const Color(0xFF7C68C4),
+      };
+}
+
+/// Figma: "health/*/dot".
+extension HealthDot on Health {
+  Color get dot => switch (this) {
+        Health.healthy => const Color(0xFF21C37E),
+        Health.attention => const Color(0xFFD9A300),
+        Health.pest => const Color(0xFFB5452F),
+      };
+}
