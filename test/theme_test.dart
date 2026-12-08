@@ -11,12 +11,15 @@ void main() {
   });
 
   test('Poppins is bundled in the five weights the design uses', () async {
-    final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json'))
-        as List<dynamic>;
-    final poppins = manifest.cast<Map<String, dynamic>>().singleWhere(
-        (family) => family['family'] == 'Poppins');
+    final manifest =
+        jsonDecode(await rootBundle.loadString('FontManifest.json'))
+            as List<dynamic>;
+    final poppins = manifest
+        .cast<Map<String, dynamic>>()
+        .singleWhere((family) => family['family'] == 'Poppins');
     final weights = {
-      for (final font in (poppins['fonts'] as List).cast<Map<String, dynamic>>())
+      for (final font
+          in (poppins['fonts'] as List).cast<Map<String, dynamic>>())
         font['weight']: font['asset'],
     };
 

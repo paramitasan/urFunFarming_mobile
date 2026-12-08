@@ -150,12 +150,12 @@ class HomePage extends StatelessWidget {
             onOpen: onOpen,
           ),
         if (!visitor)
-        _TileSection(
-          title: 'Around the neighborhood',
-          items: _neighborhood,
-          gap: gap,
-          onOpen: onOpen,
-        ),
+          _TileSection(
+            title: 'Around the neighborhood',
+            items: _neighborhood,
+            gap: gap,
+            onOpen: onOpen,
+          ),
         // Logged in, the website shows who you are where visitors get
         // the newest listings.
         if (!visitor) ...[
