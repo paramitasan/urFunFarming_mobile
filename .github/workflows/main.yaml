@@ -20,6 +20,7 @@ jobs:
       coverage_excludes: "**/*.g.dart"
       min_coverage: 0
       timeout_minutes: 15
+      test_optimization: false
 
   build_apk:
     needs: build
