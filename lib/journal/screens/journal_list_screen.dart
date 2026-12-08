@@ -6,6 +6,7 @@ import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card_skeleton.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
+import 'package:urfunfarming_mobile/journal/widgets/journal_icon_button.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_pagination.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_search_field.dart';
 import 'package:urfunfarming_mobile/theme.dart';
@@ -56,9 +57,31 @@ class _JournalListScreenState extends State<JournalListScreen> {
           24 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          Text(
-            'Plant journal',
-            style: AppText.h1.copyWith(color: AppColors.forest),
+          // Figma: Title row, 36 px high so the title stays put when
+          // the Manage button is hidden.
+          SizedBox(
+            height: 36,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Plant journal',
+                    style: AppText.h1.copyWith(color: AppColors.forest),
+                  ),
+                ),
+                // Only when there are journals to manage.
+                if (journal.listStatus == LoadStatus.success &&
+                    journal.plants.isNotEmpty)
+                  JournalIconButton(
+                    icon: 'assets/icons/journal_edit.svg',
+                    label: 'Manage',
+                    // Managing mode comes in a later piece.
+                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Manage is coming soon.')),
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 4),
           Text(
