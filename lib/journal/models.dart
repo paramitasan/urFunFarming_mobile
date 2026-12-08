@@ -95,3 +95,102 @@ class JournalEntry {
   final String observation;
   final List<EntryPhoto> photos;
 }
+
+/// A plant on the journal list or in the my-plants dropdown. My-plants
+/// sends no entry_count or latest_entry, so those are 0 and null there.
+class JournalPlant {
+  const JournalPlant({
+    required this.id,
+    required this.name,
+    required this.gardenName,
+    required this.plantingDate,
+    required this.isPublic,
+    this.entryCount = 0,
+    this.latestEntry,
+  });
+
+  factory JournalPlant.fromJson(Json json) {
+    final latest = json['latest_entry'];
+    return JournalPlant(
+      id: json['id'] as int,
+      name: json['display_name'] as String? ?? '',
+      gardenName: json['garden_name'] as String? ?? '',
+      plantingDate: DateTime.parse(json['planting_date'] as String),
+      isPublic: json['is_public'] == true,
+      entryCount: json['entry_count'] as int? ?? 0,
+      latestEntry: latest is Json ? JournalEntry.fromJson(latest) : null,
+    );
+  }
+
+  final int id;
+  final String name;
+  final String gardenName;
+  final DateTime plantingDate;
+  final bool isPublic;
+  final int entryCount;
+  final JournalEntry? latestEntry;
+}
+
+/// One plant with its whole timeline, from GET /api/journal/plants/<id>/.
+class PlantDetail {
+  const PlantDetail({
+    required this.plant,
+    required this.dayNumber,
+    required this.growerName,
+    required this.isOwner,
+    required this.entries,
+  });
+
+  factory PlantDetail.fromJson(Json json) => PlantDetail(
+        plant: JournalPlant.fromJson(json),
+        dayNumber: json['day_number'] as int? ?? 0,
+        growerName: json['grower_name'] as String? ?? '',
+        isOwner: json['is_owner'] == true,
+        entries: [
+          for (final entry in json['entries'] as List? ?? const [])
+            JournalEntry.fromJson(entry as Json),
+        ],
+      );
+
+  /// Name, garden, planting date and visibility.
+  final JournalPlant plant;
+
+  /// Days since planting.
+  final int dayNumber;
+  final String growerName;
+
+  /// Only the owner gets the menus, the edit buttons and the new entry button.
+  final bool isOwner;
+
+  /// Newest first, as the server sends them.
+  final List<JournalEntry> entries;
+
+  /// The newest entry, which sets the header colour. Null when there are none.
+  JournalEntry? get latest => entries.isEmpty ? null : entries.first;
+}
+
+/// One page of a list: {count, page, num_pages, results}.
+class JournalListPage {
+  const JournalListPage({
+    required this.count,
+    required this.page,
+    required this.numPages,
+    required this.plants,
+  });
+
+  factory JournalListPage.fromJson(Json json) => JournalListPage(
+        count: json['count'] as int? ?? 0,
+        page: json['page'] as int? ?? 1,
+        numPages: json['num_pages'] as int? ?? 1,
+        plants: [
+          for (final plant in json['results'] as List? ?? const [])
+            JournalPlant.fromJson(plant as Json),
+        ],
+      );
+
+  /// All plants that match, on every page.
+  final int count;
+  final int page;
+  final int numPages;
+  final List<JournalPlant> plants;
+}
