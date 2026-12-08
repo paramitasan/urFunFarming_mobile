@@ -63,7 +63,9 @@ class JournalApi {
         body: {'is_public': isPublic});
     final body = _json(response);
     return body['message'] as String? ??
-        (isPublic ? 'The journal is now public.' : 'The journal is now private.');
+        (isPublic
+            ? 'The journal is now public.'
+            : 'The journal is now private.');
   }
 
   /// Saves a new entry. Throws [FormFailure] when the server turns it down.
