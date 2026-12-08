@@ -252,3 +252,46 @@ class JournalTextField extends StatelessWidget {
     );
   }
 }
+
+/// Figma: Mobile / Form error banner. Shown at the top of the form when
+/// it can't be saved; the fields with problems also turn red.
+class FormErrorBanner extends StatelessWidget {
+  const FormErrorBanner(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: const BoxDecoration(
+          color: Color(0xFFF8E3DE),
+          borderRadius: _radius,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SvgPicture.asset(
+              'assets/icons/journal_alert_banner.svg',
+              width: 20,
+              height: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: Color(0xFF8F3523),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

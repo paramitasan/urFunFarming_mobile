@@ -108,19 +108,52 @@ class JournalProvider extends ChangeNotifier {
   /// fails, so the screen can show why.
   Future<String> setVisibility(int plantId, bool isPublic) async {
     final message = await api.setVisibility(plantId, isPublic);
-    // Get the plant again without the loading cards, so the timeline
-    // does not flash. Any older load is now out of date.
+    await _reloadAfterChange(plantId);
+    return message;
+  }
+
+  /// Saves a new entry, then updates the timeline and the list. Throws
+  /// [FormFailure] with a message per field when the server turns it down.
+  Future<void> createEntry({
+    required int plantId,
+    required DateTime date,
+    required String time,
+    required double heightCm,
+    required Stage stage,
+    required Health health,
+    required String observation,
+    List<String> photoUrls = const [],
+  }) async {
+    await api.createEntry(
+      plantId: plantId,
+      date: date,
+      time: time,
+      heightCm: heightCm,
+      stage: stage,
+      health: health,
+      observation: observation,
+      photoUrls: photoUrls,
+    );
+    await _reloadAfterChange(plantId);
+  }
+
+  // After a change: get the plant again without the loading cards, so the
+  // timeline does not flash, and reload the list, which shows the latest
+  // entry and Public / Private too.
+  Future<void> _reloadAfterChange(int plantId) async {
+    // Any older load is now out of date.
     final asked = ++_detailAsked;
     try {
       final result = await api.plant(plantId);
-      if (asked == _detailAsked) detail = result;
+      if (asked == _detailAsked) {
+        detail = result;
+        detailStatus = LoadStatus.success;
+      }
     } on MarketFailure {
       // The change worked; the next pull to refresh fixes the screen.
     }
     notifyListeners();
-    // The list shows Public / Private too.
     loadList();
-    return message;
   }
 
   // Leaving the Journal tab closes the provider while a load may still be

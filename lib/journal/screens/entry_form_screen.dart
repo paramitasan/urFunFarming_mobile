@@ -3,11 +3,16 @@ import 'package:flutter_svg/flutter_svg.dart';
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:urfunfarming_mobile/auth/auth_api.dart';
 import 'package:urfunfarming_mobile/journal/format.dart';
 import 'package:urfunfarming_mobile/journal/journal_colors.dart';
+import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
+import 'package:urfunfarming_mobile/journal/validation.dart';
 import 'package:urfunfarming_mobile/journal/widgets/choice_chips.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_fields.dart';
+import 'package:urfunfarming_mobile/journal/widgets/journal_button.dart';
 import 'package:urfunfarming_mobile/journal/widgets/stage_header.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
@@ -36,11 +41,101 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   late Stage _stage = widget.detail.latest?.stage ?? Stage.seedling;
   Health _health = Health.healthy;
 
+  // One message per field, keyed like the API, from our checks or from
+  // the server. The banner is for the form as a whole.
+  Map<String, String> _errors = {};
+  String? _banner;
+  bool _saving = false;
+  final _scroll = ScrollController();
+
   @override
   void dispose() {
     _height.dispose();
     _observation.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  String get _apiTime => apiTime(_time.hour, _time.minute);
+
+  Future<void> _save() async {
+    // First the website's rules here, so most mistakes need no request.
+    final errors = validateEntry(
+      date: _date,
+      time: _apiTime,
+      height: _height.text,
+      observation: _observation.text,
+      plantingDate: widget.detail.plant.plantingDate,
+    );
+    if (errors.isNotEmpty) {
+      final empty = errors.containsValue(heightRequired) ||
+          errors.containsValue(observationRequired);
+      return _showErrors(
+        errors,
+        empty
+            ? 'Some required fields are empty. Fill them in to save this '
+                'entry.'
+            : null,
+      );
+    }
+
+    setState(() => _saving = true);
+    final journal = context.read<JournalProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      await journal.createEntry(
+        plantId: widget.detail.plant.id,
+        date: _date,
+        time: _apiTime,
+        heightCm: parseHeight(_height.text)!,
+        stage: _stage,
+        health: _health,
+        observation: _observation.text,
+      );
+      navigator.pop();
+      messenger.showSnackBar(const SnackBar(content: Text('Entry saved.')));
+    } on FormFailure catch (e) {
+      // The server's messages go under the same fields as ours. Anything
+      // not about one field goes in the banner.
+      final fields = {
+        for (final key in e.fields.keys)
+          if (_fieldKeys.contains(key)) key: e[key]!,
+      };
+      final other = [
+        for (final MapEntry(:key, :value) in e.fields.entries)
+          if (!_fieldKeys.contains(key)) ...value,
+      ];
+      _showErrors(fields, other.isEmpty ? null : other.join(' '));
+    } on MarketFailure catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+    if (mounted) setState(() => _saving = false);
+  }
+
+  // The fields that show their own message. Photo errors go in the
+  // banner until the form has photos.
+  static const _fieldKeys = {
+    'date',
+    'time',
+    'height_cm',
+    'stage',
+    'health',
+    'observation',
+  };
+
+  void _showErrors(Map<String, String> errors, String? banner) {
+    if (!mounted) return;
+    setState(() {
+      _errors = errors;
+      _banner = banner;
+    });
+    // Back to the top, where the banner and the first fields are.
+    _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
   }
 
   Future<void> _pickDate() async {
@@ -64,7 +159,9 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   Widget build(BuildContext context) {
     final plant = widget.detail.plant;
     final bars = MediaQuery.paddingOf(context).bottom;
+    final banner = _banner;
     return ListView(
+      controller: _scroll,
       // Scrolling hides the keyboard, so it never covers the fields.
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(20, 8, 20, bars + 40),
@@ -84,18 +181,21 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
         const SizedBox(height: 14),
         _FormCard(
           children: [
+            if (banner != null) FormErrorBanner(banner),
             const _RequiredNote(),
             _dateAndTime(),
             _heightField(),
-            _ChipsBox(
+            FieldBox(
               label: 'Growth stage',
+              error: _errors['stage'],
               child: StagePicker(
                 selected: _stage,
                 onSelected: (stage) => setState(() => _stage = stage),
               ),
             ),
-            _ChipsBox(
+            FieldBox(
               label: 'Plant health',
+              error: _errors['health'],
               child: HealthPicker(
                 selected: _health,
                 onSelected: (health) => setState(() => _health = health),
@@ -104,15 +204,39 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
             FieldBox(
               label: 'Observation',
               required: true,
+              error: _errors['observation'],
               helper: 'Include what you did, like watering or pruning.',
               child: JournalTextField(
                 controller: _observation,
+                hasError: _errors.containsKey('observation'),
                 hint: 'What did you notice? New leaves, flowers, fruit, '
                     'pests, color changes...',
                 multiline: true,
               ),
             ),
+            const Divider(height: 1, thickness: 1, color: AppColors.border),
+            _actions(),
           ],
+        ),
+      ],
+    );
+  }
+
+  /// Figma: Actions. Cancel and Save on the right.
+  Widget _actions() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        JournalButton(
+          label: 'Cancel',
+          style: JournalButtonStyle.ghost,
+          onPressed: _saving ? null : () => Navigator.of(context).maybePop(),
+        ),
+        const SizedBox(width: 8),
+        JournalButton(
+          // Not in Figma: the label while the entry is being sent.
+          label: _saving ? 'Saving...' : 'Save',
+          onPressed: _saving ? null : _save,
         ),
       ],
     );
@@ -126,7 +250,9 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
           child: FieldBox(
             label: 'Date',
             required: true,
+            error: _errors['date'],
             child: PickerField(
+              hasError: _errors.containsKey('date'),
               icon: 'assets/icons/journal_calendar.svg',
               value: pickerDate(_date),
               semanticLabel: 'Date',
@@ -140,9 +266,11 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
           child: FieldBox(
             label: 'Time',
             required: true,
+            error: _errors['time'],
             child: PickerField(
+              hasError: _errors.containsKey('time'),
               icon: 'assets/icons/journal_time.svg',
-              value: timeText(apiTime(_time.hour, _time.minute)),
+              value: timeText(_apiTime),
               semanticLabel: 'Time',
               onTap: _pickTime,
             ),
@@ -157,34 +285,20 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     return FieldBox(
       label: 'Height',
       required: true,
+      error: _errors['height_cm'],
       // Figma: the last height helps to fill in the new one.
       helper: last == null ? null : 'Last time: ${heightText(last.heightCm)}',
       child: JournalTextField(
         controller: _height,
         hint: '0',
         suffix: 'cm',
+        hasError: _errors.containsKey('height_cm'),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        // Only digits and one dot or comma.
+        // Only digits, dots and commas.
         inputFormatters: [
           FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
         ],
       ),
-    );
-  }
-}
-
-/// A label over a row of chips. Figma keeps 6 px between them.
-class _ChipsBox extends StatelessWidget {
-  const _ChipsBox({required this.label, required this.child});
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [FieldLabel(label), const SizedBox(height: 6), child],
     );
   }
 }
