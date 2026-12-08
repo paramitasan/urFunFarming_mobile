@@ -6,6 +6,7 @@ import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card_skeleton.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
+import 'package:urfunfarming_mobile/journal/widgets/journal_pagination.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_search_field.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
@@ -140,6 +141,15 @@ class _JournalListScreenState extends State<JournalListScreen> {
               ),
             ),
             const SizedBox(height: 10),
+          ],
+          if (journal.numPages > 1) ...[
+            // 10 under the last card + 4 = Figma's 14.
+            const SizedBox(height: 4),
+            JournalPagination(
+              page: journal.page,
+              numPages: journal.numPages,
+              onPage: journal.goToPage,
+            ),
           ],
         ];
     }
