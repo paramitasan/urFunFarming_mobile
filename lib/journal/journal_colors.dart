@@ -1,0 +1,82 @@
+// Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:urfunfarming_mobile/journal/models.dart';
+
+/// The colours of one stage or health value, from the Figma "stage/*" and
+/// "health/*" tokens. Tags use text, fill and border; the header card,
+/// the stripe on entry cards and the dots use solid.
+class TagColors {
+  const TagColors({
+    required this.text,
+    required this.fill,
+    required this.border,
+    required this.solid,
+  });
+
+  final Color text;
+  final Color fill;
+  final Color border;
+  final Color solid;
+}
+
+extension StageColors on Stage {
+  TagColors get colors => switch (this) {
+        Stage.seedling => const TagColors(
+            text: Color(0xFF3B641C),
+            fill: Color(0xFFECF5DF),
+            border: Color(0xFFD3E7BC),
+            solid: Color(0xFF7FB04A),
+          ),
+        Stage.vegetative => const TagColors(
+            text: Color(0xFF1C5E43),
+            fill: Color(0xFFDDF0E6),
+            border: Color(0xFFBEDFCD),
+            solid: Color(0xFF3F9F74),
+          ),
+        Stage.flowering => const TagColors(
+            text: Color(0xFF8A2D57),
+            fill: Color(0xFFF9E6EE),
+            border: Color(0xFFEFC9D9),
+            solid: Color(0xFFD4709B),
+          ),
+        Stage.fruiting => const TagColors(
+            text: Color(0xFF86460E),
+            fill: Color(0xFFFDEBD8),
+            border: Color(0xFFF4D0AC),
+            solid: Color(0xFFE08A3C),
+          ),
+        Stage.harvested => const TagColors(
+            text: Color(0xFF4A3A8A),
+            fill: Color(0xFFECE8F7),
+            border: Color(0xFFD5CEEE),
+            solid: Color(0xFF7A68C4),
+          ),
+      };
+}
+
+extension HealthColors on Health {
+  TagColors get colors => switch (this) {
+        Health.healthy => const TagColors(
+            text: Color(0xFF125133),
+            fill: Color(0xFFD9EDDF),
+            border: Color(0xFFBDD7C7),
+            solid: Color(0xFF21A66B),
+          ),
+        Health.attention => const TagColors(
+            text: Color(0xFF6E5100),
+            fill: Color(0xFFFFF2C6),
+            border: Color(0xFFEBDBAA),
+            solid: Color(0xFFD9A400),
+          ),
+        Health.pest => const TagColors(
+            text: Color(0xFFB5452F),
+            fill: Color(0xFFF8E3DE),
+            border: Color(0xFFEFCDC5),
+            solid: Color(0xFFB5452F),
+          ),
+      };
+}
+
+/// Dashed border of the header card when a plant has no entries yet.
+const noEntriesBorder = Color(0xFF9DB39F);
