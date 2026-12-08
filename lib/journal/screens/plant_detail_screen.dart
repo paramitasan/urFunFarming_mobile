@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/screens/entry_form_screen.dart';
+import 'package:urfunfarming_mobile/journal/widgets/add_button.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_menu_sheet.dart';
@@ -49,6 +50,25 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
     final detail =
         journal.detail?.plant.id == widget.plant.id ? journal.detail : null;
     final bars = MediaQuery.paddingOf(context).bottom;
+    return Stack(
+      children: [
+        _timeline(journal, detail, bars),
+        // Figma: New entry (floating), 16 px above the grower tools. Only
+        // the owner can add entries, so it waits until we know who that is.
+        if (detail != null && detail.isOwner)
+          Positioned(
+            right: 20,
+            bottom: bars + 16,
+            child: AddButton(
+              label: 'New entry',
+              onPressed: () => _newEntry(detail),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _timeline(JournalProvider journal, PlantDetail? detail, double bars) {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(

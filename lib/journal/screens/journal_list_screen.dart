@@ -1,10 +1,10 @@
-import 'package:flutter_svg/flutter_svg.dart';
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
+import 'package:urfunfarming_mobile/journal/widgets/add_button.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card_skeleton.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
@@ -57,7 +57,7 @@ class _JournalListScreenState extends State<JournalListScreen> {
         Positioned(
           right: 20,
           bottom: bars + 16,
-          child: _NewJournalButton(onPressed: _newJournal),
+          child: AddButton(label: 'New journal', onPressed: _newJournal),
         ),
       ],
     );
@@ -209,50 +209,5 @@ class _JournalListScreenState extends State<JournalListScreen> {
           ],
         ];
     }
-  }
-}
-
-/// Figma: New entry (floating). A 58 px green circle with a +.
-class _NewJournalButton extends StatelessWidget {
-  const _NewJournalButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'New journal',
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          // forest at 25%, 6 px down, 16 px blur
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x40125233),
-              offset: Offset(0, 6),
-              blurRadius: 16,
-            ),
-          ],
-        ),
-        child: Material(
-          color: AppColors.primary,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            child: SizedBox.square(
-              dimension: 58,
-              child: Center(
-                child: SvgPicture.asset(
-                  'assets/icons/journal_plus.svg',
-                  width: 26,
-                  height: 26,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
