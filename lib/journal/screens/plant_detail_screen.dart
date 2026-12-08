@@ -107,6 +107,22 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
         ],
       ];
     }
+    if (detail.entries.isEmpty) {
+      // Figma: Plant detail · no entries yet. Also what is left after the
+      // last entry is deleted.
+      return [
+        JournalEmptyCard(
+          title: 'No entries yet',
+          message: 'Log the first entry for ${detail.plant.name} to start '
+              'its timeline.',
+          buttonLabel: 'Add first entry',
+          // The new entry form comes in the next piece.
+          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('New entry is coming soon.')),
+          ),
+        ),
+      ];
+    }
     // The server sends newest first, so the entry before each one in time
     // is the next one in the list. Worked out before any flipping, so
     // "Oldest first" shows the same height changes.

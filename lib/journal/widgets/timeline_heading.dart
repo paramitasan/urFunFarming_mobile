@@ -15,7 +15,8 @@ class TimelineHeading extends StatelessWidget {
 
   final bool oldestFirst;
 
-  /// Null hides the sort button (no entries to sort).
+  /// Null hides the sort button (no entries to sort) and makes the row
+  /// shorter.
   final VoidCallback? onToggle;
 
   // Figma: the sort text and icon colour.
@@ -26,8 +27,8 @@ class TimelineHeading extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: SizedBox(
-        // Same height with or without the button.
-        height: 36,
+        // Figma: 36 with the sort button, just the title's 22 without.
+        height: onToggle == null ? 22 : 36,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
