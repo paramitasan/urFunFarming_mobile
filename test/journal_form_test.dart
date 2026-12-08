@@ -17,7 +17,7 @@ http.Response reply(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status,
         headers: {'content-type': 'application/json'});
 
-final detail = PlantDetail.fromJson({
+final detailJson = {
   'id': 7,
   'display_name': 'Cherry Tomato',
   'garden_name': 'Tebet Rooftop Garden',
@@ -27,13 +27,17 @@ final detail = PlantDetail.fromJson({
   'grower_name': 'Mia',
   'is_owner': true,
   'entries': [],
-});
+};
 
-/// The form on a phone-sized screen, with a fake server.
+final detail = PlantDetail.fromJson(detailJson);
+
+/// The form on a phone-sized screen, with a fake server. Opened from a
+/// page behind it, so saving can go back like in the app.
 Future<List<http.Request>> openForm(
   WidgetTester tester,
-  Future<http.Response> Function(http.Request) server,
-) async {
+  Future<http.Response> Function(http.Request) server, {
+  JournalEntry? entry,
+}) async {
   final sent = <http.Request>[];
   final api = MarketApi(
     Uri.parse('https://example.test'),
@@ -50,12 +54,43 @@ Future<List<http.Request>> openForm(
     ChangeNotifierProvider(
       create: (_) => JournalProvider(JournalApi(api)),
       child: MaterialApp(
-        home: Scaffold(body: EntryFormScreen(detail: detail)),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => Scaffold(
+                    body: EntryFormScreen(detail: detail, entry: entry),
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
       ),
     ),
   );
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
   return sent;
 }
+
+// One entry as the API sends it, with two photos.
+final entryJson = {
+  'id': 3,
+  'planting': 7,
+  'date': '2026-10-24',
+  'time': '07:30',
+  'height_cm': 92.5,
+  'stage': 'fruiting',
+  'health': 'attention',
+  'observation': 'First fruit set.',
+  'photos': [
+    {'id': 11, 'src': 'https://example.test/a.jpg'},
+    {'id': 12, 'src': 'https://example.test/b.jpg'},
+  ],
+};
 
 /// Jumps the form's list to the bottom, where the photos and Save are.
 Future<void> scrollToBottom(WidgetTester tester) async {
@@ -135,5 +170,37 @@ void main() {
     expect(find.text(brokenLink), findsOneWidget);
     // Not added: the Add photos box is still there.
     expect(find.text('Add photos'), findsOneWidget);
+  });
+
+  testWidgets('editing fills the form and saves the changes', (tester) async {
+    final sent = await openForm(
+      tester,
+      (request) async => switch (request.method) {
+        'PUT' => reply(entryJson),
+        _ when request.url.path == '/api/journal/plants/7/' => reply({
+            ...detailJson,
+            'entries': [entryJson]
+          }),
+        _ => reply({'count': 0, 'page': 1, 'num_pages': 1, 'results': []}),
+      },
+      entry: JournalEntry.fromJson(entryJson),
+    );
+
+    expect(find.text('Edit entry · 24 Oct 2026 · 07.30'), findsOneWidget);
+    expect(find.text('92.5'), findsOneWidget);
+    expect(find.text('First fruit set.'), findsOneWidget);
+
+    // Take off the first photo, then save.
+    await scrollToBottom(tester);
+    await tester.tap(find.bySemanticsLabel('Remove photo 1'));
+    await tapSave(tester);
+
+    final put = sent.firstWhere((r) => r.method == 'PUT');
+    expect(put.url.path, '/api/journal/entries/3/');
+    final body = jsonDecode(put.body) as Map;
+    expect(body['height_cm'], 92.5);
+    expect(body['health'], 'attention');
+    expect(body['remove_photos'], [11]);
+    expect(find.text('Changes saved.'), findsOneWidget);
   });
 }

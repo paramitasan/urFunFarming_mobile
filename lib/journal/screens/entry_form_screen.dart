@@ -18,13 +18,16 @@ import 'package:urfunfarming_mobile/journal/widgets/stage_header.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
-/// Figma: Plant journal · New entry for <plant>. The form for a new entry
-/// on one plant's timeline.
+/// Figma: Plant journal · New entry for <plant>, and Edit entry. The form
+/// for a new entry on one plant's timeline, or for changing one.
 class EntryFormScreen extends StatefulWidget {
-  const EntryFormScreen({super.key, required this.detail});
+  const EntryFormScreen({super.key, required this.detail, this.entry});
 
   /// The plant the entry is for, with its entries so far.
   final PlantDetail detail;
+
+  /// The entry to change. Null for a new entry.
+  final JournalEntry? entry;
 
   @override
   State<EntryFormScreen> createState() => _EntryFormScreenState();
@@ -42,8 +45,41 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   late Stage _stage = widget.detail.latest?.stage ?? Stage.seedling;
   Health _health = Health.healthy;
 
-  // The photo links added so far.
+  // Photos the entry already has, the ids of the ones taken off, and the
+  // links added in this form.
+  final List<EntryPhoto> _kept = [];
+  final List<int> _removed = [];
   final List<String> _photos = [];
+
+  bool get _editing => widget.entry != null;
+
+  @override
+  void initState() {
+    super.initState();
+    // Editing: start from the entry as it is now.
+    final entry = widget.entry;
+    if (entry != null) {
+      final [hour, minute, ...] = entry.time.split(':');
+      _date = entry.date;
+      _time = TimeOfDay(hour: int.parse(hour), minute: int.parse(minute));
+      _height.text = cmNumber(entry.heightCm);
+      _observation.text = entry.observation;
+      _stage = entry.stage;
+      _health = entry.health;
+      _kept.addAll(entry.photos);
+    }
+  }
+
+  void _removePhoto(int index) {
+    setState(() {
+      // The entry's own photos come first in the row.
+      if (index < _kept.length) {
+        _removed.add(_kept.removeAt(index).id);
+      } else {
+        _photos.removeAt(index - _kept.length);
+      }
+    });
+  }
 
   // One message per field, keyed like the API, from our checks or from
   // the server. The banner is for the form as a whole.
@@ -70,7 +106,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
       height: _height.text,
       observation: _observation.text,
       plantingDate: widget.detail.plant.plantingDate,
-      photoCount: _photos.length,
+      photoCount: _kept.length + _photos.length,
     );
     if (errors.isNotEmpty) {
       final empty = errors.containsValue(heightRequired) ||
@@ -78,8 +114,8 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
       return _showErrors(
         errors,
         empty
-            ? 'Some required fields are empty. Fill them in to save this '
-                'entry.'
+            ? 'Some required fields are empty. Fill them in to save '
+                '${_editing ? 'your changes' : 'this entry'}.'
             : null,
       );
     }
@@ -88,19 +124,37 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     final journal = context.read<JournalProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    final entry = widget.entry;
     try {
-      await journal.createEntry(
-        plantId: widget.detail.plant.id,
-        date: _date,
-        time: _apiTime,
-        heightCm: parseHeight(_height.text)!,
-        stage: _stage,
-        health: _health,
-        observation: _observation.text,
-        photoUrls: _photos,
-      );
+      if (entry == null) {
+        await journal.createEntry(
+          plantId: widget.detail.plant.id,
+          date: _date,
+          time: _apiTime,
+          heightCm: parseHeight(_height.text)!,
+          stage: _stage,
+          health: _health,
+          observation: _observation.text,
+          photoUrls: _photos,
+        );
+      } else {
+        await journal.updateEntry(
+          entry,
+          date: _date,
+          time: _apiTime,
+          heightCm: parseHeight(_height.text)!,
+          stage: _stage,
+          health: _health,
+          observation: _observation.text,
+          photoUrls: _photos,
+          removePhotos: _removed,
+        );
+      }
       navigator.pop();
-      messenger.showSnackBar(const SnackBar(content: Text('Entry saved.')));
+      messenger.showSnackBar(
+        SnackBar(
+            content: Text(entry == null ? 'Entry saved.' : 'Changes saved.')),
+      );
     } on FormFailure catch (e) {
       // The server's messages go under the same fields as ours. Anything
       // not about one field goes in the banner.
@@ -145,12 +199,14 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   }
 
   Future<void> _pickDate() async {
+    final planted = widget.detail.plant.plantingDate;
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
       // The same limits as the website: not before planting, not later
-      // than today.
-      firstDate: widget.detail.plant.plantingDate,
+      // than today. An older entry from before the planting date (if that
+      // date was changed later) must still open.
+      firstDate: _date.isBefore(planted) ? _date : planted,
       lastDate: jakartaDate(),
     );
     if (picked != null) setState(() => _date = picked);
@@ -182,7 +238,11 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
           stage: widget.detail.latest?.stage,
           name: plant.name,
           gardenName: plant.gardenName,
-          caption: 'New entry for',
+          caption: switch (widget.entry) {
+            final entry? =>
+              'Edit entry · ${longDate(entry.date)} · ${timeText(entry.time)}',
+            null => 'New entry for',
+          },
         ),
         const SizedBox(height: 14),
         _FormCard(
@@ -221,10 +281,10 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
               ),
             ),
             PhotosField(
-              links: _photos,
+              links: [for (final photo in _kept) photo.src, ..._photos],
               error: _errors['photo_urls'],
               onAdd: (link) => setState(() => _photos.add(link)),
-              onRemove: (i) => setState(() => _photos.removeAt(i)),
+              onRemove: _removePhoto,
             ),
             const Divider(height: 1, thickness: 1, color: AppColors.border),
             _actions(),
@@ -234,22 +294,52 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     );
   }
 
-  /// Figma: Actions. Cancel and Save on the right.
+  /// Figma: Actions. Cancel and Save on the right; when editing, Delete
+  /// on the left.
   Widget _actions() {
+    final cancel = JournalButton(
+      label: 'Cancel',
+      style: JournalButtonStyle.ghost,
+      onPressed: _saving ? null : () => Navigator.of(context).maybePop(),
+    );
+    final save = JournalButton(
+      // Not in Figma: the label while the entry is being sent.
+      label: _saving ? 'Saving...' : 'Save',
+      onPressed: _saving ? null : _save,
+    );
+    if (!_editing) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [cancel, const SizedBox(width: 8), save],
+      );
+    }
+    final delete = JournalButton(
+      label: 'Delete',
+      icon: 'assets/icons/journal_trash_white.svg',
+      style: JournalButtonStyle.danger,
+      // The delete sheet comes in the next step.
+      onPressed: _saving
+          ? null
+          : () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Delete entry is coming soon.')),
+              ),
+    );
     return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        JournalButton(
-          label: 'Cancel',
-          style: JournalButtonStyle.ghost,
-          onPressed: _saving ? null : () => Navigator.of(context).maybePop(),
+        // Delete on the left and Cancel next to Save, like Figma. With
+        // large text the space between them shrinks first; if they still
+        // do not fit, Cancel goes under Delete and Save stays right.
+        Expanded(
+          child: OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            spacing: 8,
+            overflowSpacing: 8,
+            children: [delete, cancel],
+          ),
         ),
         const SizedBox(width: 8),
-        JournalButton(
-          // Not in Figma: the label while the entry is being sent.
-          label: _saving ? 'Saving...' : 'Save',
-          onPressed: _saving ? null : _save,
-        ),
+        save,
       ],
     );
   }
@@ -298,8 +388,11 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
       label: 'Height',
       required: true,
       error: _errors['height_cm'],
-      // Figma: the last height helps to fill in the new one.
-      helper: last == null ? null : 'Last time: ${heightText(last.heightCm)}',
+      // Figma: the last height helps to fill in a new entry. The edit
+      // form does not show it.
+      helper: last == null || _editing
+          ? null
+          : 'Last time: ${heightText(last.heightCm)}',
       child: JournalTextField(
         controller: _height,
         hint: '0',

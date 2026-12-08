@@ -134,11 +134,17 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
   Future<void> _openEntryMenu(JournalEntry entry) async {
     final choice = await showEntryMenu(context, entry);
     if (!mounted || choice == null) return;
-    // The edit form and the delete sheet come in the next pieces.
     switch (choice) {
       case EntryMenuChoice.edit:
-        _say('Edit entry is coming soon.');
+        final detail = context.read<JournalProvider>().detail;
+        if (detail == null) return;
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => EntryFormScreen(detail: detail, entry: entry),
+          ),
+        );
       case EntryMenuChoice.delete:
+        // The delete sheet comes in the next step.
         _say('Delete entry is coming soon.');
     }
   }

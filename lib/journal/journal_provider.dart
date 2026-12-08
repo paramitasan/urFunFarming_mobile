@@ -137,6 +137,33 @@ class JournalProvider extends ChangeNotifier {
     await _reloadAfterChange(plantId);
   }
 
+  /// Saves changes to an entry. [removePhotos] are the ids of photos to
+  /// delete. Throws [FormFailure] when the server turns it down.
+  Future<void> updateEntry(
+    JournalEntry entry, {
+    required DateTime date,
+    required String time,
+    required double heightCm,
+    required Stage stage,
+    required Health health,
+    required String observation,
+    List<String> photoUrls = const [],
+    List<int> removePhotos = const [],
+  }) async {
+    await api.updateEntry(
+      entry.id,
+      date: date,
+      time: time,
+      heightCm: heightCm,
+      stage: stage,
+      health: health,
+      observation: observation,
+      photoUrls: photoUrls,
+      removePhotos: removePhotos,
+    );
+    await _reloadAfterChange(entry.planting);
+  }
+
   // After a change: get the plant again without the loading cards, so the
   // timeline does not flash, and reload the list, which shows the latest
   // entry and Public / Private too.
