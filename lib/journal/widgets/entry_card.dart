@@ -6,6 +6,7 @@ import 'package:urfunfarming_mobile/journal/format.dart';
 import 'package:urfunfarming_mobile/journal/journal_colors.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_tags.dart';
+import 'package:urfunfarming_mobile/journal/widgets/photo_slot.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
 /// Figma: Mobile / Timeline entry. One entry on a plant's timeline: a
@@ -40,9 +41,10 @@ class EntryCard extends StatelessWidget {
       child: Stack(
         children: [
           Padding(
-            // Figma's padding plus the 1 px border.
-            padding: const EdgeInsets.fromLTRB(21, 15, 17, 17),
+            // Figma's padding; Container already adds the 1 px border.
+            padding: const EdgeInsets.fromLTRB(20, 14, 16, 16),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _header(),
@@ -63,6 +65,22 @@ class EntryCard extends StatelessWidget {
                     color: AppColors.forest,
                   ),
                 ),
+                // Figma: photos are optional; with none the card ends
+                // after the note. Up to 5 sit in one row you swipe.
+                if (entry.photos.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final (i, photo) in entry.photos.indexed) ...[
+                          if (i > 0) const SizedBox(width: 6),
+                          PhotoSlot(src: photo.src, label: 'Photo ${i + 1}'),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -138,6 +156,7 @@ class EntryCard extends StatelessWidget {
           style: const TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w800,
+            height: 1.5, // Figma's "normal" line height for Poppins
             color: AppColors.forest,
           ),
         ),

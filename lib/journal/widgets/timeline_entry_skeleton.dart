@@ -23,7 +23,7 @@ class TimelineEntrySkeleton extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: const SingleChildScrollView(
         physics: NeverScrollableScrollPhysics(),
-        padding: EdgeInsets.all(19), // Figma's 18 plus the 1 px border
+        padding: EdgeInsets.all(18), // Container already adds the border
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
