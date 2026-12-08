@@ -15,7 +15,11 @@ String longDate(DateTime date) => '${shortDate(date)} ${date.year}';
 String timeText(String time) => time.replaceAll(':', '.');
 
 /// 92.0 becomes "92 cm", 92.5 stays "92.5 cm".
-String heightText(double cm) {
-  final whole = cm == cm.roundToDouble();
-  return '${whole ? cm.toInt() : cm} cm';
+String heightText(double cm) => '${cmNumber(cm)} cm';
+
+/// At most 2 decimals and no zeros at the end, like the website:
+/// 92.0 is "92", 92.50 is "92.5", 7.333 is "7.33".
+String cmNumber(double cm) {
+  final text = cm.toStringAsFixed(2);
+  return text.replaceFirst(RegExp(r'\.?0+$'), '');
 }

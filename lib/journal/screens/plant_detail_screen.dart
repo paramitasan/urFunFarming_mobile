@@ -2,9 +2,9 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:urfunfarming_mobile/journal/format.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
+import 'package:urfunfarming_mobile/journal/widgets/entry_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/stage_header.dart';
 import 'package:urfunfarming_mobile/journal/widgets/timeline_heading.dart';
@@ -107,13 +107,29 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
         ],
       ];
     }
-    final entries = _oldestFirst ? detail.entries.reversed : detail.entries;
-    // Plain dates for now; the real entry cards come in a later step.
+    // The server sends newest first, so the entry before each one in time
+    // is the next one in the list. Worked out before any flipping, so
+    // "Oldest first" shows the same height changes.
+    final newest = detail.entries;
+    final previous = {
+      for (var i = 0; i < newest.length; i++)
+        newest[i].id: i + 1 < newest.length ? newest[i + 1] : null,
+    };
+    final entries = _oldestFirst ? newest.reversed : newest;
     return [
-      for (final entry in entries)
-        ListTile(
-          title: Text('${longDate(entry.date)} · ${timeText(entry.time)}'),
+      for (final entry in entries) ...[
+        EntryCard(
+          entry: entry,
+          previous: previous[entry.id],
+          // Only the owner gets the menu. The sheet comes in a later step.
+          onMenu: detail.isOwner
+              ? () => ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Entry menu is coming soon.')),
+                  )
+              : null,
         ),
+        const SizedBox(height: 12),
+      ],
     ];
   }
 }
