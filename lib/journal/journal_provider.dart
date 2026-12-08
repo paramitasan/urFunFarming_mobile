@@ -1,0 +1,85 @@
+import 'dart:async';
+// Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:urfunfarming_mobile/journal/journal_api.dart';
+import 'package:urfunfarming_mobile/journal/models.dart';
+import 'package:urfunfarming_mobile/marketplace/market_api.dart';
+
+/// What a screen shows: a spinner, the data, or the error with Retry.
+enum LoadStatus { loading, success, error }
+
+/// The journal module's state, shared by every journal screen.
+class JournalProvider extends ChangeNotifier {
+  JournalProvider(this.api);
+
+  final JournalApi api;
+
+  // The list of journals.
+  LoadStatus listStatus = LoadStatus.loading;
+  String listError = '';
+  List<JournalPlant> plants = const [];
+  int page = 1;
+  int numPages = 1;
+  int count = 0;
+  String query = '';
+
+  Timer? _searchWait;
+  // Counts list loads, so an older answer never replaces a newer one.
+  int _listAsked = 0;
+
+  /// Loads the current page with the current search.
+  Future<void> loadList() async {
+    final asked = ++_listAsked;
+    listStatus = LoadStatus.loading;
+    notifyListeners();
+    try {
+      final result = await api.list(query: query, page: page);
+      if (asked != _listAsked) return;
+      plants = result.plants;
+      page = result.page;
+      numPages = result.numPages;
+      count = result.count;
+      listStatus = LoadStatus.success;
+    } on MarketFailure catch (e) {
+      if (asked != _listAsked) return;
+      listError = e.message;
+      listStatus = LoadStatus.error;
+    }
+    notifyListeners();
+  }
+
+  /// Pull to refresh: same page, same search.
+  Future<void> refresh() => loadList();
+
+  Future<void> goToPage(int newPage) {
+    page = newPage;
+    return loadList();
+  }
+
+  /// Waits for a pause in typing, then searches from page 1.
+  void search(String text) {
+    _searchWait?.cancel();
+    _searchWait = Timer(const Duration(milliseconds: 300), () {
+      query = text.trim();
+      page = 1;
+      loadList();
+    });
+  }
+
+  // Leaving the Journal tab closes the provider while a load may still be
+  // running; its answer must not notify a closed provider.
+  bool _closed = false;
+
+  @override
+  void notifyListeners() {
+    if (!_closed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    _searchWait?.cancel();
+    super.dispose();
+  }
+}
