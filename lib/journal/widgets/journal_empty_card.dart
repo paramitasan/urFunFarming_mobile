@@ -7,7 +7,7 @@ import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
 /// Figma: Mobile / Empty state. A card with an icon, a title, a message
 /// and one button. Used for no journals, no plants, no entries, and for
-/// a load that failed (with Retry).
+/// a load that failed (with Try again).
 ///
 /// [plain] is the "search, no results" look: no card behind it, a white
 /// icon circle and a little more room on top.
@@ -21,6 +21,8 @@ class JournalEmptyCard extends StatelessWidget {
     this.icon = 'assets/icons/journal_sprout.svg',
     this.iconSize = 34,
     this.plain = false,
+    this.iconWell,
+    this.iconColor,
   });
 
   final String title;
@@ -30,6 +32,12 @@ class JournalEmptyCard extends StatelessWidget {
   final String icon;
   final double iconSize;
   final bool plain;
+
+  /// Colour of the circle behind the icon, e.g. light red for an error.
+  final Color? iconWell;
+
+  /// Colour of the icon itself; by default it follows the icon theme.
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -49,10 +57,11 @@ class JournalEmptyCard extends StatelessWidget {
             height: 72,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: plain ? AppColors.surface : AppColors.background,
+              color: iconWell ??
+                  (plain ? AppColors.surface : AppColors.background),
               shape: BoxShape.circle,
             ),
-            child: SvgIcon(icon, size: iconSize),
+            child: SvgIcon(icon, size: iconSize, color: iconColor),
           ),
           const SizedBox(height: 12),
           Text(

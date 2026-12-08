@@ -41,15 +41,17 @@ class _JournalListScreenState extends State<JournalListScreen> {
     // watch: rebuild whenever the provider calls notifyListeners().
     final journal = context.watch<JournalProvider>();
     final name = journal.api.market.session?.name ?? '';
-    // Figma: with no journals at all there is nothing to search.
-    final noJournals = journal.listStatus == LoadStatus.success &&
-        journal.plants.isEmpty &&
-        journal.query.isEmpty;
+    // Figma: with no journals at all, or when they could not load, there
+    // is nothing to search or manage.
+    final nothingToShow = journal.listStatus == LoadStatus.error ||
+        (journal.listStatus == LoadStatus.success &&
+            journal.plants.isEmpty &&
+            journal.query.isEmpty);
     // How much of the bottom the floating bars cover.
     final bars = MediaQuery.paddingOf(context).bottom;
     return Stack(
       children: [
-        _list(journal, name, noJournals, bars),
+        _list(journal, name, nothingToShow, bars),
         // Figma: the + sits 16 px above the grower tools, 20 px from the right.
         Positioned(
           right: 20,
@@ -70,7 +72,7 @@ class _JournalListScreenState extends State<JournalListScreen> {
   Widget _list(
     JournalProvider journal,
     String name,
-    bool noJournals,
+    bool nothingToShow,
     double bars,
   ) {
     return RefreshIndicator(
@@ -82,10 +84,10 @@ class _JournalListScreenState extends State<JournalListScreen> {
         // scroll out from under them.
         padding: EdgeInsets.fromLTRB(20, 8, 20, bars + 16 + 58 + 16),
         children: [
-          // Figma: Title row. Manage shows while loading too, but not
-          // when there are no journals; then the row is 32 px high.
+          // Figma: Title row. Manage shows while loading too; without it
+          // the row is 32 px high.
           SizedBox(
-            height: noJournals ? 32 : 36,
+            height: nothingToShow ? 32 : 36,
             child: Row(
               children: [
                 Expanded(
@@ -94,7 +96,7 @@ class _JournalListScreenState extends State<JournalListScreen> {
                     style: AppText.h1.copyWith(color: AppColors.forest),
                   ),
                 ),
-                if (!noJournals && journal.listStatus != LoadStatus.error)
+                if (!nothingToShow)
                   JournalIconButton(
                     icon: 'assets/icons/journal_edit.svg',
                     label: 'Manage',
@@ -112,7 +114,7 @@ class _JournalListScreenState extends State<JournalListScreen> {
             style: const TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 14),
-          if (!noJournals) ...[
+          if (!nothingToShow) ...[
             JournalSearchField(
               controller: _search,
               onChanged: journal.search,
@@ -140,10 +142,17 @@ class _JournalListScreenState extends State<JournalListScreen> {
         ];
       case LoadStatus.error:
         return [
+          // Figma: List · could not load. Try again goes back to the
+          // loading skeleton.
           JournalEmptyCard(
-            title: 'Could not load your journals',
-            message: journal.listError,
-            buttonLabel: 'Retry',
+            plain: true,
+            icon: 'assets/icons/journal_wifi_off.svg',
+            iconSize: 30,
+            iconWell: const Color(0xFFF6E2DC),
+            iconColor: AppColors.danger,
+            title: "Couldn't load your journals",
+            message: 'Check your internet connection, then try again.',
+            buttonLabel: 'Try again',
             onPressed: journal.loadList,
           ),
         ];
