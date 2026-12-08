@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -44,23 +45,47 @@ class _JournalListScreenState extends State<JournalListScreen> {
     final noJournals = journal.listStatus == LoadStatus.success &&
         journal.plants.isEmpty &&
         journal.query.isEmpty;
+    // How much of the bottom the floating bars cover.
+    final bars = MediaQuery.paddingOf(context).bottom;
+    return Stack(
+      children: [
+        _list(journal, name, noJournals, bars),
+        // Figma: the + sits 16 px above the grower tools, 20 px from the right.
+        Positioned(
+          right: 20,
+          bottom: bars + 16,
+          child: _NewJournalButton(onPressed: _newJournal),
+        ),
+      ],
+    );
+  }
+
+  /// The 3-step new journal comes in a later piece.
+  void _newJournal() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('New journal is coming soon.')),
+    );
+  }
+
+  Widget _list(
+    JournalProvider journal,
+    String name,
+    bool noJournals,
+    double bars,
+  ) {
     return RefreshIndicator(
       onRefresh: journal.refresh,
       child: ListView(
         // So the list can be pulled even when it is short or empty.
         physics: const AlwaysScrollableScrollPhysics(),
-        // The bars float over the bottom of the list.
-        padding: EdgeInsets.fromLTRB(
-          20,
-          8,
-          20,
-          24 + MediaQuery.paddingOf(context).bottom,
-        ),
+        // Room for the bars and the + button, so the last card can
+        // scroll out from under them.
+        padding: EdgeInsets.fromLTRB(20, 8, 20, bars + 16 + 58 + 16),
         children: [
-          // Figma: Title row, 36 px high so the title stays put when
-          // the Manage button is hidden.
+          // Figma: Title row. Manage shows while loading too, but not
+          // when there are no journals; then the row is 32 px high.
           SizedBox(
-            height: 36,
+            height: noJournals ? 32 : 36,
             child: Row(
               children: [
                 Expanded(
@@ -69,9 +94,7 @@ class _JournalListScreenState extends State<JournalListScreen> {
                     style: AppText.h1.copyWith(color: AppColors.forest),
                   ),
                 ),
-                // Only when there are journals to manage.
-                if (journal.listStatus == LoadStatus.success &&
-                    journal.plants.isNotEmpty)
+                if (!noJournals && journal.listStatus != LoadStatus.error)
                   JournalIconButton(
                     icon: 'assets/icons/journal_edit.svg',
                     label: 'Manage',
@@ -147,10 +170,7 @@ class _JournalListScreenState extends State<JournalListScreen> {
                   "it's doing. Your journals will show up here, one card "
                   'per plant.',
               buttonLabel: 'New journal',
-              // The 3-step new journal comes in a later piece.
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('New journal is coming soon.')),
-              ),
+              onPressed: _newJournal,
             ),
           ];
         }
@@ -176,5 +196,50 @@ class _JournalListScreenState extends State<JournalListScreen> {
           ],
         ];
     }
+  }
+}
+
+/// Figma: New entry (floating). A 58 px green circle with a +.
+class _NewJournalButton extends StatelessWidget {
+  const _NewJournalButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'New journal',
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          // forest at 25%, 6 px down, 16 px blur
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x40125233),
+              offset: Offset(0, 6),
+              blurRadius: 16,
+            ),
+          ],
+        ),
+        child: Material(
+          color: AppColors.primary,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox.square(
+              dimension: 58,
+              child: Center(
+                child: SvgPicture.asset(
+                  'assets/icons/journal_plus.svg',
+                  width: 26,
+                  height: 26,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
