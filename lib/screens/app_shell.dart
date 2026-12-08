@@ -9,6 +9,7 @@ import 'package:urfunfarming_mobile/auth/screens/profile_page.dart';
 import 'package:urfunfarming_mobile/auth/screens/register_page.dart';
 import 'package:urfunfarming_mobile/care/screens/care_page.dart';
 import 'package:urfunfarming_mobile/explore/screens/explore_page.dart';
+import 'package:urfunfarming_mobile/forum/forum_api.dart';
 import 'package:urfunfarming_mobile/forum/screens/forum_page.dart';
 import 'package:urfunfarming_mobile/gardens/screens/gardens_page.dart';
 import 'package:urfunfarming_mobile/journal/screens/journal_page.dart';
@@ -74,6 +75,7 @@ class _AppShellState extends State<AppShell> {
   MarketApi get _marketApi =>
       widget.marketApi ?? (_ownedMarketApi ??= createMarketApi());
   late final _auth = AuthApi(_marketApi);
+  late final _forumApi = ForumApi(_marketApi);
 
   // The session as last read, and the user it belongs to once loaded.
   MarketSession? _session;
@@ -258,7 +260,11 @@ class _AppShellState extends State<AppShell> {
           onOpenProfile: _openProfile,
         ),
       AppDestination.market => _AboveBars(child: MarketScreen(api: _marketApi)),
-      AppDestination.forum => const ForumPage(),
+      AppDestination.forum => ForumPage(
+        api: _forumApi,
+        onLogIn: _logIn,
+        onCreateAccount: _createAccount,
+      ),
       AppDestination.explore => const ExplorePage(),
       AppDestination.gardens => const GardensPage(),
       AppDestination.journal => const JournalPage(),
