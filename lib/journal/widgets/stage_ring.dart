@@ -74,6 +74,58 @@ class HealthBadge extends StatelessWidget {
   }
 }
 
+/// Figma: Stage ring (no entries). A grey dashed circle with a small
+/// sprout, for a plant whose entries were all deleted.
+class EmptyStageRing extends StatelessWidget {
+  const EmptyStageRing({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _DashedRingPainter(),
+      child: SizedBox.square(
+        dimension: StageRing.size,
+        child: Center(
+          child: SvgPicture.asset(
+            'assets/icons/journal_sprout_small.svg',
+            width: 20,
+            height: 20,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedRingPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    canvas.drawCircle(
+      center,
+      size.width / 2,
+      Paint()..color = emptyRingFill,
+    );
+
+    // Flutter has no dashed lines, so we cut the circle into
+    // 4 px dashes with 3 px gaps, like Figma.
+    final circle = Path()
+      ..addOval(Rect.fromCircle(center: center, radius: size.width / 2 - 0.75));
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = emptyRingDash;
+    for (final metric in circle.computeMetrics()) {
+      for (var start = 0.0; start < metric.length; start += 7) {
+        canvas.drawPath(metric.extractPath(start, start + 4), line);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRingPainter oldDelegate) => false;
+}
+
 class _RingPainter extends CustomPainter {
   _RingPainter(this.stage);
 

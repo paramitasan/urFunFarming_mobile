@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
+import 'package:urfunfarming_mobile/journal/widgets/journal_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card_skeleton.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_search_field.dart';
@@ -129,9 +130,17 @@ class _JournalListScreenState extends State<JournalListScreen> {
             ),
           ];
         }
-        // Plain names for now; the real journal cards come next.
         return [
-          for (final plant in journal.plants) ListTile(title: Text(plant.name)),
+          for (final plant in journal.plants) ...[
+            JournalCard(
+              plant: plant,
+              // The timeline screen comes in the next piece.
+              onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Timeline is coming soon.')),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
         ];
     }
   }

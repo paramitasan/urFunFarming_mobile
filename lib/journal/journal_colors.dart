@@ -80,3 +80,10 @@ extension HealthColors on Health {
 
 /// Dashed border of the header card when a plant has no entries yet.
 const noEntriesBorder = Color(0xFF9DB39F);
+
+/// Border of a journal card on the list.
+const cardBorder = Color(0xFFD6E6D8);
+
+/// The grey ring on a card when the plant has no entries yet.
+const emptyRingFill = Color(0xFFF1F6EE);
+const emptyRingDash = Color(0x73386C5F); // muted at 45%
