@@ -1,0 +1,64 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:urfunfarming_mobile/journal/validation.dart';
+
+void main() {
+  final planted = DateTime(2026, 9, 1);
+  final today = DateTime(2026, 12, 8);
+
+  Map<String, String> check({
+    DateTime? date,
+    String? time = '07:30',
+    String height = '92',
+    String observation = 'New flowers.',
+    int photoCount = 0,
+  }) =>
+      validateEntry(
+        date: date ?? DateTime(2026, 10, 24),
+        time: time,
+        height: height,
+        observation: observation,
+        plantingDate: planted,
+        photoCount: photoCount,
+        today: today,
+      );
+
+  test('a good entry has no errors', () {
+    expect(check(), isEmpty);
+  });
+
+  test('empty required fields get the Figma messages', () {
+    final errors = check(height: ' ', observation: '  ', time: '');
+    expect(errors['height_cm'], heightRequired);
+    expect(errors['observation'], observationRequired);
+    expect(errors['time'], 'Please pick a time.');
+  });
+
+  test('date cannot be in the future or before planting', () {
+    expect(check(date: DateTime(2026, 12, 9))['date'],
+        "The date can't be in the future.");
+    expect(check(date: DateTime(2026, 8, 31))['date'],
+        contains('before the planting date'));
+    // Today and the planting day itself are fine.
+    expect(check(date: today), isEmpty);
+    expect(check(date: planted), isEmpty);
+  });
+
+  test('height must be a number, 0 or more', () {
+    expect(check(height: 'tall')['height_cm'], contains('as a number'));
+    expect(check(height: '-1')['height_cm'], "The height can't be below 0 cm.");
+    expect(check(height: '0'), isEmpty);
+    expect(parseHeight('92,5'), 92.5);
+  });
+
+  test('at most 5 photos', () {
+    expect(check(photoCount: 5), isEmpty);
+    expect(check(photoCount: 6)['photo_urls'], 'You can add up to 5 photos.');
+  });
+
+  test('photo links must be http or https', () {
+    expect(photoLinkError('https://example.com/a.jpg'), isNull);
+    expect(photoLinkError(''), 'Please paste an image link.');
+    expect(photoLinkError('example.com/a.jpg'), contains('http://'));
+    expect(photoLinkError('ftp://example.com/a.jpg'), contains('http://'));
+  });
+}
