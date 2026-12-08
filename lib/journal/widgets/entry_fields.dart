@@ -1,0 +1,254 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+// Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:urfunfarming_mobile/theme.dart';
+
+// Figma: field corners are 10 in the journal form.
+const _radius = BorderRadius.all(Radius.circular(AppRadii.sm));
+
+/// Figma: a form field's label, 13 semibold, with a red * when it is
+/// required.
+class FieldLabel extends StatelessWidget {
+  const FieldLabel(this.text, {super.key, this.required = false});
+
+  final String text;
+  final bool required;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(
+        text: text,
+        children: [
+          if (required)
+            const TextSpan(
+              text: ' *',
+              style: TextStyle(color: AppColors.danger),
+            ),
+        ],
+      ),
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        height: 1.5,
+        color: AppColors.forest,
+      ),
+    );
+  }
+}
+
+/// A label, the field, then the red error and the grey helper under it.
+/// Figma keeps 6 px between each of them, and shows both lines at once.
+class FieldBox extends StatelessWidget {
+  const FieldBox({
+    super.key,
+    required this.label,
+    required this.child,
+    this.required = false,
+    this.error,
+    this.helper,
+  });
+
+  final String label;
+  final Widget child;
+  final bool required;
+  final String? error;
+  final String? helper;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = this.error;
+    final helper = this.helper;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FieldLabel(label, required: required),
+        const SizedBox(height: 6),
+        child,
+        if (error != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            error,
+            style: const TextStyle(
+              fontSize: 12,
+              height: 1.5,
+              color: AppColors.danger,
+            ),
+          ),
+        ],
+        if (helper != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            helper,
+            style: const TextStyle(
+              fontSize: 12,
+              height: 18 / 12,
+              color: AppColors.muted,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Figma: Mobile / Picker field. A 48 px box with an icon and the value;
+/// tapping it opens the phone's date or time picker, so no keyboard.
+class PickerField extends StatelessWidget {
+  const PickerField({
+    super.key,
+    required this.icon,
+    required this.value,
+    required this.semanticLabel,
+    required this.onTap,
+    this.hasError = false,
+  });
+
+  final String icon;
+  final String value;
+
+  /// e.g. "Date", read out with the value.
+  final String semanticLabel;
+  final VoidCallback onTap;
+  final bool hasError;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      value: value,
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: _radius,
+          side: BorderSide(
+            color: hasError ? AppColors.danger : AppColors.field,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: _radius,
+          child: SizedBox(
+            height: 48,
+            child: Padding(
+              // Figma's 14 plus the 1 px border, which Material does not add.
+              padding: const EdgeInsets.symmetric(horizontal: 15),
+              child: Row(
+                children: [
+                  SvgPicture.asset(icon, width: 18, height: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: AppColors.forest,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Figma: Text input (48 px, optional unit like "cm") and Textarea (at
+/// least 140 px) of the journal form. Red border when [hasError].
+class JournalTextField extends StatelessWidget {
+  const JournalTextField({
+    super.key,
+    required this.controller,
+    this.hint,
+    this.suffix,
+    this.hasError = false,
+    this.multiline = false,
+    this.keyboardType,
+    this.inputFormatters,
+  });
+
+  final TextEditingController controller;
+  final String? hint;
+
+  /// A unit after the text, e.g. "cm".
+  final String? suffix;
+  final bool hasError;
+  final bool multiline;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
+
+  @override
+  Widget build(BuildContext context) {
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: _radius,
+          borderSide: BorderSide(color: color, width: width),
+        );
+    final normal = border(hasError ? AppColors.danger : AppColors.field);
+    final suffix = this.suffix;
+    // Figma: one line is 15 Regular; the note uses a taller line (1.6).
+    final lineHeight = multiline ? 1.6 : 1.5;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: multiline ? 140 : 48),
+      child: TextField(
+        controller: controller,
+        keyboardType: multiline ? TextInputType.multiline : keyboardType,
+        inputFormatters: inputFormatters,
+        minLines: multiline ? 4 : 1,
+        maxLines: multiline ? 8 : 1,
+        style: TextStyle(
+          fontSize: 15,
+          height: lineHeight,
+          color: AppColors.forest,
+        ),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintMaxLines: 3,
+          hintStyle: TextStyle(
+            fontSize: 15,
+            height: lineHeight,
+            color: AppColors.muted,
+          ),
+          suffixIcon: suffix == null
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(left: 8, right: 15),
+                  child: Text(
+                    suffix,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ),
+          suffixIconConstraints: const BoxConstraints(),
+          filled: true,
+          fillColor: AppColors.surface,
+          isDense: true,
+          // Figma's 14 plus the 1 px border; the outline adds 4 more on
+          // each side by itself, so 11 here.
+          contentPadding: multiline
+              ? const EdgeInsets.symmetric(horizontal: 11, vertical: 13)
+              : const EdgeInsets.symmetric(horizontal: 11, vertical: 12.5),
+          border: normal,
+          enabledBorder: normal,
+          // Not in Figma: the group's fields go green while typing.
+          focusedBorder: border(
+            hasError ? AppColors.danger : AppColors.primary,
+            1.5,
+          ),
+        ),
+      ),
+    );
+  }
+}
