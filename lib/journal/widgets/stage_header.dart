@@ -18,7 +18,7 @@ class StageHeader extends StatelessWidget {
     required this.name,
     required this.gardenName,
     required this.onBack,
-    required this.onMenu,
+    this.onMenu,
     this.loading = false,
   });
 
@@ -28,8 +28,9 @@ class StageHeader extends StatelessWidget {
   final String gardenName;
   final VoidCallback onBack;
 
-  /// Opens the journal menu. Not tappable while loading.
-  final VoidCallback onMenu;
+  /// Opens the journal menu. Not tappable while loading. Null hides it
+  /// (not the owner).
+  final VoidCallback? onMenu;
 
   /// Figma: Stage header (loading). White bars instead of the name and
   /// garden; the colour is already known from the list.
@@ -96,16 +97,17 @@ class StageHeader extends StatelessWidget {
           alignment: Alignment.centerLeft,
           onTap: onBack,
         ),
-        Opacity(
-          opacity: loading ? 0.5 : 1,
-          child: _TopButton(
-            icon: 'assets/icons/journal_dots.svg',
-            label: 'Journal menu',
-            color: _ink,
-            alignment: Alignment.centerRight,
-            onTap: loading ? null : onMenu,
+        if (onMenu != null)
+          Opacity(
+            opacity: loading ? 0.5 : 1,
+            child: _TopButton(
+              icon: 'assets/icons/journal_dots.svg',
+              label: 'Journal menu',
+              color: _ink,
+              alignment: Alignment.centerRight,
+              onTap: loading ? null : onMenu,
+            ),
           ),
-        ),
       ],
     );
   }

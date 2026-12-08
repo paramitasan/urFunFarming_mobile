@@ -6,9 +6,11 @@ import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
+import 'package:urfunfarming_mobile/journal/widgets/journal_menu_sheet.dart';
 import 'package:urfunfarming_mobile/journal/widgets/stage_header.dart';
 import 'package:urfunfarming_mobile/journal/widgets/timeline_heading.dart';
 import 'package:urfunfarming_mobile/journal/widgets/timeline_entry_skeleton.dart';
+import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
 /// Figma: Plant journal · Plant detail. One plant's timeline, newest
@@ -63,10 +65,10 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
             gardenName: detail?.plant.gardenName ?? widget.plant.gardenName,
             loading: detail == null,
             onBack: () => Navigator.of(context).maybePop(),
-            // The journal menu sheet comes in a later step.
-            onMenu: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Journal menu is coming soon.')),
-            ),
+            // While loading it shows faded; after that only for the owner.
+            onMenu: detail == null || detail.isOwner
+                ? () => _openMenu(detail!)
+                : null,
           ),
           const SizedBox(height: 16),
           TimelineHeading(
@@ -81,6 +83,37 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _openMenu(PlantDetail detail) async {
+    final plant = detail.plant;
+    final choice = await showJournalMenu(
+      context,
+      name: plant.name,
+      isPublic: plant.isPublic,
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case JournalMenuChoice.visibility:
+        await _setVisibility(plant.id, !plant.isPublic);
+      case JournalMenuChoice.delete:
+        // Needs the delete journal endpoint, built in a later piece.
+        _say('Delete journal is coming soon.');
+    }
+  }
+
+  Future<void> _setVisibility(int plantId, bool isPublic) async {
+    final journal = context.read<JournalProvider>();
+    try {
+      _say(await journal.setVisibility(plantId, isPublic));
+    } on MarketFailure catch (e) {
+      _say(e.message);
+    }
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   List<Widget> _body(JournalProvider journal, PlantDetail? detail) {
