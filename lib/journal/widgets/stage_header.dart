@@ -19,6 +19,7 @@ class StageHeader extends StatelessWidget {
     required this.gardenName,
     this.onBack,
     this.onMenu,
+    this.onGarden,
     this.loading = false,
     this.caption,
   });
@@ -34,6 +35,9 @@ class StageHeader extends StatelessWidget {
   /// Opens the journal menu. Not tappable while loading. Null hides it
   /// (not the owner).
   final VoidCallback? onMenu;
+
+  /// Tapping the garden chip. Null makes it plain (the forms).
+  final VoidCallback? onGarden;
 
   /// Figma: Stage header (loading). White bars instead of the name and
   /// garden; the colour is already known from the list.
@@ -159,37 +163,51 @@ class StageHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        // Figma: Garden chip, white with the stage's text colour.
-        Container(
-          padding: const EdgeInsets.fromLTRB(10, 5, 9, 5),
-          decoration: BoxDecoration(
-            color: grey ? AppColors.surface : Colors.white,
-            border: grey ? Border.all(color: AppColors.border) : null,
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _tinted('assets/icons/journal_chip_sprout.svg', 13.12, text),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  gardenName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    height: 1.5,
-                    color: text,
-                  ),
-                ),
+        // Figma: Garden chip, white with the stage's text colour. Ink
+        // instead of Container, so the tap ripple shows on the white.
+        Material(
+          type: MaterialType.transparency,
+          child: Ink(
+            decoration: BoxDecoration(
+              color: grey ? AppColors.surface : Colors.white,
+              border: grey ? Border.all(color: AppColors.border) : null,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+            ),
+            child: InkWell(
+              onTap: onGarden,
+              customBorder: const StadiumBorder(),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 5, 9, 5),
+                child: _gardenRow(text),
               ),
-              const SizedBox(width: 4),
-              _tinted('assets/icons/journal_chip_chevron.svg', 11.48, text),
-            ],
+            ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _gardenRow(Color text) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _tinted('assets/icons/journal_chip_sprout.svg', 13.12, text),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            gardenName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              height: 1.5,
+              color: text,
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        _tinted('assets/icons/journal_chip_chevron.svg', 11.48, text),
       ],
     );
   }

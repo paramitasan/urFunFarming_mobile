@@ -77,6 +77,11 @@ void main() {
     expect(find.text("Couldn't load this journal"), findsNothing);
     expect(find.text('No entries yet'), findsOneWidget);
     expect(find.byType(AddButton), findsOneWidget);
+
+    // The gardens module has no page yet, so the chip only says so.
+    await tester.tap(find.text('Tebet Rooftop Garden'));
+    await tester.pump();
+    expect(find.text('Garden pages are coming soon.'), findsOneWidget);
     semantics.dispose();
   });
 }

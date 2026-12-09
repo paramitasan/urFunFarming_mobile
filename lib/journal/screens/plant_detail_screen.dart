@@ -97,6 +97,8 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
             gardenName: detail?.plant.gardenName ?? widget.plant.gardenName,
             loading: !failed && detail == null,
             onBack: () => Navigator.of(context).maybePop(),
+            // The gardens module has no page to open yet.
+            onGarden: () => _say('Garden pages are coming soon.'),
             // While loading it shows faded; after that only for the owner.
             onMenu: !failed && (detail == null || detail.isOwner)
                 ? () => _openMenu(detail!)
