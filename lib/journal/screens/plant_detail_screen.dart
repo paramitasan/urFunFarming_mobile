@@ -6,6 +6,7 @@ import 'package:urfunfarming_mobile/journal/format.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/screens/entry_form_screen.dart';
+import 'package:urfunfarming_mobile/journal/screens/over_app_route.dart';
 import 'package:urfunfarming_mobile/journal/widgets/add_button.dart';
 import 'package:urfunfarming_mobile/journal/widgets/delete_sheet.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_card.dart';
@@ -178,11 +179,7 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
   }
 
   void _newEntry(PlantDetail detail) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => EntryFormScreen(detail: detail),
-      ),
-    );
+    openOverApp<void>(context, EntryFormScreen(detail: detail));
   }
 
   Future<void> _openEntryMenu(JournalEntry entry) async {
@@ -192,10 +189,9 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
       case EntryMenuChoice.edit:
         final detail = context.read<JournalProvider>().detail;
         if (detail == null) return;
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => EntryFormScreen(detail: detail, entry: entry),
-          ),
+        openOverApp<void>(
+          context,
+          EntryFormScreen(detail: detail, entry: entry),
         );
       case EntryMenuChoice.delete:
         if (await showDeleteEntrySheet(context, entry)) {

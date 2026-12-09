@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_api.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
+import 'package:urfunfarming_mobile/journal/screens/entry_form_screen.dart';
 import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
 import 'package:urfunfarming_mobile/journal/widgets/add_button.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
@@ -170,5 +171,61 @@ void main() {
       findsOneWidget,
     );
     semantics.dispose();
+  });
+
+  testWidgets('the entry form opens over the whole app, without the bars',
+      (tester) async {
+    final api = MarketApi(
+      Uri.parse('https://example.test'),
+      MockClient(
+        (request) async => reply({
+          'id': 7,
+          'display_name': 'Cherry Tomato',
+          'garden_name': 'Tebet Rooftop Garden',
+          'planting_date': '2026-09-01',
+          'is_public': true,
+          'day_number': 90,
+          'grower_name': 'Mia',
+          'is_owner': true,
+          'entries': [],
+        }),
+      ),
+      session: const MarketSession('abc', 'Mia', true),
+    );
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => JournalProvider(JournalApi(api)),
+        child: MaterialApp(
+          // Like the app: the journal's own Navigator inside the shell,
+          // with the shell's bars around it.
+          home: Scaffold(
+            appBar: AppBar(title: const Text('App bar')),
+            body: Navigator(
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                builder: (_) => PlantDetailScreen(plant: plant),
+              ),
+            ),
+            bottomNavigationBar: const Text('Bottom bar'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bottom bar'), findsOneWidget);
+
+    await tester.tap(find.text('Add first entry'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EntryFormScreen), findsOneWidget);
+    expect(find.text('Bottom bar'), findsNothing);
+    expect(find.text('App bar'), findsNothing);
+
+    // Back: the plant's page with the bars again.
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EntryFormScreen), findsNothing);
+    expect(find.text('Bottom bar'), findsOneWidget);
   });
 }
