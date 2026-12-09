@@ -109,3 +109,15 @@ extension HealthDot on Health {
         Health.pest => AppColors.danger,
       };
 }
+
+/// Figma: Mobile / Filter pill. The stage pills use the tag colours, but
+/// four of the borders are a little different.
+extension StagePillBorder on Stage {
+  Color get pillBorder => switch (this) {
+        Stage.seedling => const Color(0xFFD1E4BA),
+        Stage.vegetative => const Color(0xFFB5DCC9),
+        Stage.flowering => colors.border,
+        Stage.fruiting => const Color(0xFFF6D3B1),
+        Stage.harvested => const Color(0xFFCFC8EA),
+      };
+}

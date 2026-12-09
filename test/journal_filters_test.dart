@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_api.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
+import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/screens/journal_list_screen.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 
@@ -36,8 +37,12 @@ final listJson = {
 };
 
 /// The journal list on a phone-sized screen with a fake server. Every
-/// list request lands in the returned list.
-Future<List<http.Request>> openList(WidgetTester tester) async {
+/// list request lands in the returned list. With [noMatches], a list
+/// asked for with a stage or health filter comes back empty.
+Future<List<http.Request>> openList(
+  WidgetTester tester, {
+  bool noMatches = false,
+}) async {
   final sent = <http.Request>[];
   final api = MarketApi(
     Uri.parse('https://example.test'),
@@ -59,6 +64,11 @@ Future<List<http.Request>> openList(WidgetTester tester) async {
         });
       }
       sent.add(request);
+      final filtered = request.url.queryParameters.containsKey('stage') ||
+          request.url.queryParameters.containsKey('health');
+      if (noMatches && filtered) {
+        return reply({...listJson, 'count': 0, 'results': []});
+      }
       return reply(listJson);
     }),
     session: const MarketSession('abc', 'Idris', true),
@@ -74,6 +84,25 @@ Future<List<http.Request>> openList(WidgetTester tester) async {
   );
   await tester.pumpAndSettle();
   return sent;
+}
+
+/// Turns filters on straight through the provider, like Apply does.
+Future<void> setFilters(
+  WidgetTester tester, {
+  int? plant,
+  Set<Stage> stages = const {},
+  Set<Health> healths = const {},
+  JournalSort sort = JournalSort.recent,
+}) async {
+  final context = tester.element(find.byType(JournalListScreen));
+  context.read<JournalProvider>().applyFilters(
+        plant: plant,
+        plantName: 'Thai basil',
+        stages: stages,
+        healths: healths,
+        sort: sort,
+      );
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -139,5 +168,62 @@ void main() {
     final query = sent.last.url.queryParametersAll;
     expect(query['plant'], ['2']);
     expect(query['sort'], ['tallest']);
+  });
+
+  testWidgets('a pill shows the filter and its x removes it', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final sent = await openList(tester);
+    await setFilters(tester, stages: {Stage.flowering});
+
+    // One pill only, so no Clear all.
+    expect(find.text('Flowering'), findsOneWidget);
+    expect(find.text('Clear all'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('Remove Flowering filter'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Flowering'), findsNothing);
+    expect(sent.last.url.queryParametersAll['stage'], isNull);
+    semantics.dispose();
+  });
+
+  testWidgets('Clear all removes every filter but keeps the sort',
+      (tester) async {
+    final sent = await openList(tester);
+    await setFilters(
+      tester,
+      plant: 2,
+      healths: {Health.pest},
+      sort: JournalSort.tallest,
+    );
+
+    expect(find.text('Thai basil'), findsOneWidget);
+    expect(find.text('Pest or disease'), findsOneWidget);
+    await tester.tap(find.text('Clear all'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Thai basil'), findsNothing);
+    final query = sent.last.url.queryParametersAll;
+    expect(query['plant'], isNull);
+    expect(query['health'], isNull);
+    expect(query['sort'], ['tallest']);
+  });
+
+  testWidgets('no plants match shows a card that clears the filters',
+      (tester) async {
+    await openList(tester, noMatches: true);
+    await setFilters(
+      tester,
+      stages: {Stage.harvested},
+      healths: {Health.pest},
+    );
+
+    expect(find.text('No plants match these filters'), findsOneWidget);
+    // Two Clear all: the one in the row and the card's button.
+    await tester.tap(find.text('Clear all').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('No plants match these filters'), findsNothing);
+    expect(find.textContaining('Rosella', findRichText: true), findsOneWidget);
   });
 }

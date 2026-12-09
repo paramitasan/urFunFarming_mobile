@@ -102,16 +102,22 @@ class _FiltersSheetState extends State<FiltersSheet> {
     for (final plant in [...?journal.myPlants, ...journal.plants]) {
       if (plant.id == id) return plant.name;
     }
+    // The name saved the last time this plant was applied.
+    if (id == journal.plantFilter && journal.plantFilterName.isNotEmpty) {
+      return journal.plantFilterName;
+    }
     return 'One plant';
   }
 
   void _apply() {
-    context.read<JournalProvider>().applyFilters(
-          plant: _plant,
-          stages: _stages,
-          healths: _healths,
-          sort: _sort,
-        );
+    final journal = context.read<JournalProvider>();
+    journal.applyFilters(
+      plant: _plant,
+      plantName: _plantLabel(journal),
+      stages: _stages,
+      healths: _healths,
+      sort: _sort,
+    );
     Navigator.of(context).pop();
   }
 

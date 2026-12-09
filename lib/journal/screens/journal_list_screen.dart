@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
 import 'package:urfunfarming_mobile/journal/widgets/add_button.dart';
+import 'package:urfunfarming_mobile/journal/widgets/active_filters.dart';
 import 'package:urfunfarming_mobile/journal/widgets/filters_sheet.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card_skeleton.dart';
@@ -44,11 +45,13 @@ class _JournalListScreenState extends State<JournalListScreen> {
     final journal = context.watch<JournalProvider>();
     final name = journal.api.market.session?.name ?? '';
     // Figma: with no journals at all, or when they could not load, there
-    // is nothing to search or manage.
+    // is nothing to search or manage. An empty list because of a search
+    // or a filter still needs the search bar and the pills.
     final nothingToShow = journal.listStatus == LoadStatus.error ||
         (journal.listStatus == LoadStatus.success &&
             journal.plants.isEmpty &&
-            journal.query.isEmpty);
+            journal.query.isEmpty &&
+            !journal.hasFilters);
     // How much of the bottom the floating bars cover.
     final bars = MediaQuery.paddingOf(context).bottom;
     return Stack(
@@ -123,6 +126,10 @@ class _JournalListScreenState extends State<JournalListScreen> {
               onFilters: () => showFiltersSheet(context),
             ),
             const SizedBox(height: 14),
+            if (journal.hasFilters) ...[
+              const ActiveFilters(),
+              const SizedBox(height: 14),
+            ],
           ],
           ..._body(journal),
         ],
@@ -167,6 +174,21 @@ class _JournalListScreenState extends State<JournalListScreen> {
                   'or something you wrote in a note.',
               buttonLabel: 'Clear search',
               onPressed: _clearSearch,
+            ),
+          ];
+        }
+        if (journal.plants.isEmpty && journal.hasFilters) {
+          // Same card as an empty search, with the website's wording.
+          return [
+            JournalEmptyCard(
+              plain: true,
+              icon: 'assets/icons/journal_no_results.svg',
+              iconSize: 30,
+              title: 'No plants match these filters',
+              message: 'Try another stage or health status, or clear the '
+                  'filters.',
+              buttonLabel: 'Clear all',
+              onPressed: journal.clearFilters,
             ),
           ];
         }

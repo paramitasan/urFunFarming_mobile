@@ -27,6 +27,9 @@ class JournalProvider extends ChangeNotifier {
   // The Filters sheet: one plant or all (null), the ticked stages and
   // health values (none ticked means all), and the order.
   int? plantFilter;
+
+  /// The chosen plant's name, for its pill on the list.
+  String plantFilterName = '';
   Set<Stage> stages = const {};
   Set<Health> healths = const {};
   JournalSort sort = JournalSort.recent;
@@ -94,20 +97,51 @@ class JournalProvider extends ChangeNotifier {
     });
   }
 
+  /// True when a plant, stage or health filter is on (the sort is not a
+  /// filter). The list then shows a pill for each one.
+  bool get hasFilters =>
+      plantFilter != null || stages.isNotEmpty || healths.isNotEmpty;
+
   /// Apply in the Filters sheet: the new choices, from page 1.
   Future<void> applyFilters({
     required int? plant,
+    String plantName = '',
     required Set<Stage> stages,
     required Set<Health> healths,
     required JournalSort sort,
   }) {
     plantFilter = plant;
+    plantFilterName = plant == null ? '' : plantName;
     this.stages = stages;
     this.healths = healths;
     this.sort = sort;
     page = 1;
     return loadList();
   }
+
+  // The × on a pill: the same filters without that one.
+  Future<void> removePlantFilter() =>
+      applyFilters(plant: null, stages: stages, healths: healths, sort: sort);
+
+  Future<void> removeStage(Stage stage) => applyFilters(
+        plant: plantFilter,
+        plantName: plantFilterName,
+        stages: stages.toSet()..remove(stage),
+        healths: healths,
+        sort: sort,
+      );
+
+  Future<void> removeHealth(Health health) => applyFilters(
+        plant: plantFilter,
+        plantName: plantFilterName,
+        stages: stages,
+        healths: healths.toSet()..remove(health),
+        sort: sort,
+      );
+
+  /// "Clear all": no plant, stage or health filter. The sort stays.
+  Future<void> clearFilters() =>
+      applyFilters(plant: null, stages: {}, healths: {}, sort: sort);
 
   /// "Clear search": all journals again, right away.
   void clearSearch() {
