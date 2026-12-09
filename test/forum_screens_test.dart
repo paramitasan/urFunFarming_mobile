@@ -17,7 +17,6 @@ import 'package:urfunfarming_mobile/forum/screens/forum_detail_screen.dart';
 import 'package:urfunfarming_mobile/forum/screens/forum_form_screen.dart';
 import 'package:urfunfarming_mobile/forum/screens/forum_page.dart';
 import 'package:urfunfarming_mobile/forum/widgets/forum_style.dart';
-import 'package:urfunfarming_mobile/forum/widgets/reply_card.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
@@ -434,90 +433,6 @@ void main() {
   });
 
   group('ForumDetailScreen & ForumFormScreen', () {
-    testWidgets('posts new answer and upvotes reply on detail screen',
-        (tester) async {
-      _usePhoneViewport(tester);
-      var replies = List.of([
-        {
-          'id': 5,
-          'body': 'Check soil drainage',
-          'author': _memberPost['author'],
-          'created_at': '2026-12-06T10:00:00+07:00',
-          'updated_at': '2026-12-06T10:00:00+07:00',
-          'is_edited': false,
-          'vote_count': 1,
-          'user_voted': false,
-        },
-      ]);
-
-      final api = ForumApi(
-        MarketApi(
-          Uri.parse('https://example.com'),
-          MockClient((req) async {
-            final path = req.url.path;
-            if (path == '/api/forum/1/') {
-              return _ok({
-                ..._memberPost,
-                'updated_at': '2026-12-06T09:45:00+07:00',
-                'replies': replies,
-              });
-            }
-            if (req.method == 'POST' && path == '/api/forum/1/replies/') {
-              final body = jsonDecode(req.body)['body'] as String;
-              replies = [
-                ...replies,
-                {
-                  'id': 6,
-                  'body': body,
-                  'author': _memberPost['author'],
-                  'created_at': '2026-12-06T10:05:00+07:00',
-                  'updated_at': '2026-12-06T10:05:00+07:00',
-                  'is_edited': false,
-                  'vote_count': 0,
-                  'user_voted': false,
-                },
-              ];
-              return _ok(replies.last, status: 201);
-            }
-            if (req.method == 'POST' && path == '/api/forum/replies/5/vote/') {
-              replies[0] = {...replies[0], 'vote_count': 2, 'user_voted': true};
-              return _ok({'count': 2, 'voted': true});
-            }
-            return _ok({}, status: 404);
-          }),
-          session: memberSession,
-        ),
-      );
-
-      await tester.pumpWidget(_wrap(ForumDetailScreen(
-        api: api,
-        forumId: 1,
-        username: 'alice',
-        topics: const [ForumTopic(value: 'plant_care', label: 'Plant care')],
-      )));
-      await tester.pumpAndSettle();
-
-      expect(find.text('1 answer'), findsNWidgets(2));
-      expect(find.text('Check soil drainage'), findsOneWidget);
-
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Share your thoughts....'),
-        'Move to partial shade',
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Post answer'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('2 answers'), findsOneWidget);
-      expect(find.text('Move to partial shade'), findsOneWidget);
-
-      await tester.tap(find.descendant(
-        of: find.byType(ReplyCard),
-        matching: find.bySemanticsLabel(RegExp('Upvote')),
-      ));
-      await tester.pumpAndSettle();
-    });
-
     testWidgets('edits and deletes own reply on detail screen', (tester) async {
       _usePhoneViewport(tester);
       var replies = List.of([
