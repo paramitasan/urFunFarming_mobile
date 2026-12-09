@@ -47,6 +47,7 @@ http.Client fakeServer(MarketSession? session, int count) =>
                 'count': count,
                 'page': 1,
                 'pages': 1,
+                'num_pages': 1,
                 'results': [
                   for (var i = 1; i <= count; i++)
                     {
