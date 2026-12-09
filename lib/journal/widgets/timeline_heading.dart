@@ -50,15 +50,13 @@ class TimelineHeading extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                   child: Row(
                     children: [
-                      // Oldest first: the same icon upside down, so the
-                      // arrow points up.
-                      Transform.flip(
-                        flipY: oldestFirst,
-                        child: SvgPicture.asset(
-                          'assets/icons/journal_sort.svg',
-                          width: 18,
-                          height: 18,
-                        ),
+                      // Each order has its own icon in Figma.
+                      SvgPicture.asset(
+                        oldestFirst
+                            ? 'assets/icons/journal_sort_oldest.svg'
+                            : 'assets/icons/journal_sort.svg',
+                        width: 18,
+                        height: 18,
                       ),
                       const SizedBox(width: 4),
                       Text(
