@@ -7,8 +7,11 @@ import 'package:urfunfarming_mobile/auth/login_sheet.dart';
 import 'package:urfunfarming_mobile/auth/screens/login_page.dart';
 import 'package:urfunfarming_mobile/auth/screens/profile_page.dart';
 import 'package:urfunfarming_mobile/auth/screens/register_page.dart';
+import 'package:urfunfarming_mobile/care/care_api.dart';
+import 'package:urfunfarming_mobile/care/care_bootstrap.dart';
 import 'package:urfunfarming_mobile/care/screens/care_page.dart';
 import 'package:urfunfarming_mobile/explore/screens/explore_page.dart';
+import 'package:urfunfarming_mobile/forum/forum_api.dart';
 import 'package:urfunfarming_mobile/forum/screens/forum_page.dart';
 import 'package:urfunfarming_mobile/gardens/screens/gardens_page.dart';
 import 'package:urfunfarming_mobile/journal/screens/journal_page.dart';
@@ -74,6 +77,7 @@ class _AppShellState extends State<AppShell> {
   MarketApi get _marketApi =>
       widget.marketApi ?? (_ownedMarketApi ??= createMarketApi());
   late final _auth = AuthApi(_marketApi);
+  late final _forumApi = ForumApi(_marketApi);
 
   // The session as last read, and the user it belongs to once loaded.
   MarketSession? _session;
@@ -185,9 +189,21 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  // One care API as well. All of /api/care/ is grower-only, and the app's
+  // single sign-in lives in MarketApi, so care reads the token from there
+  // and hands a rejected one back, so the bars fall to visitor like elsewhere.
+  CareApi? _ownedCareApi;
+  CareApi get _careApi => _ownedCareApi ??= createCareApi(
+      readToken: () => _marketApi.session?.token,
+      onUnauthorized: (token) {
+        if (_marketApi.session?.token == token) _marketApi.session = null;
+        _syncSession();
+      });
+
   @override
   void dispose() {
     _ownedMarketApi?.client.close();
+    _ownedCareApi?.client.close();
     super.dispose();
   }
 
@@ -258,11 +274,15 @@ class _AppShellState extends State<AppShell> {
           onOpenProfile: _openProfile,
         ),
       AppDestination.market => _AboveBars(child: MarketScreen(api: _marketApi)),
-      AppDestination.forum => const ForumPage(),
+      AppDestination.forum => ForumPage(
+          api: _forumApi,
+          onLogIn: _logIn,
+          onCreateAccount: _createAccount,
+        ),
       AppDestination.explore => const ExplorePage(),
       AppDestination.gardens => const GardensPage(),
-      AppDestination.journal => const JournalPage(),
-      AppDestination.care => const CarePage(),
+      AppDestination.journal => JournalPage(api: _marketApi),
+      AppDestination.care => CarePage(api: _careApi),
     };
   }
 
