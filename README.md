@@ -134,6 +134,7 @@ Planned endpoints will follow the same token authentication and permission rules
 ### Module 5: Care Planning and Weather (Tahir)
 
 - **Scope:** Plant care task reminders paired with local weather forecasts from the BMKG API.
+- [Tahir Ahmad · 2606816466: scope, mobile screens, Django API and local demo](docs/care.md). Open it from **Plant care** in the grower tools bar.
 
 
 ### Module 6: Community Questions and Answers (Paramita)
