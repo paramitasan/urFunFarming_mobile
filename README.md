@@ -239,6 +239,7 @@ Forum feed, editing a post, and deleting a post.
 ### Module 3: Plant Progress Journal (Ranu)
 
 - **Scope:** dated growth logs per planting (height, stage, health, notes and up to 5 photos), with search, filters and sorting, a full screen photo viewer, and public or private visibility per plant.
+- **How to open it:** from **Plant journal** in the grower tools bar or the Home tile. It can also be opened through **Gardens** (Module 2): open a garden from **My gardens** or from the **Explore** tab, then tap a plant to see its journal. Gardens still has errors right now, so that way might not work.
 
 
 ### Module 4: Harvest Marketplace (Marcel)
