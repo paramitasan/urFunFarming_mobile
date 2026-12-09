@@ -191,15 +191,25 @@ class ForumCard extends StatelessWidget {
           }
         },
         itemBuilder: (_) => [
-          CheckedPopupMenuItem<_PostAction>(
-              value: _PostAction.answered,
-              checked: forum.isAnswered,
-              child: const Text('Answered')),
+          PopupMenuItem<_PostAction>(
+            value: _PostAction.answered,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (forum.isAnswered) ...[
+                  const Icon(Icons.check, size: 18, color: ForumColors.ink),
+                  const SizedBox(width: 8),
+                ],
+                const Text('Answered'),
+              ],
+            ),
+          ),
           const PopupMenuItem(value: _PostAction.edit, child: Text('Edit')),
           const PopupMenuItem(
               value: _PostAction.delete,
               child:
-                  Text('Delete', style: TextStyle(color: ForumColors.danger))),
+                  Text('Delete', style: TextStyle(color: ForumColors.danger))
+          ),
         ],
       );
 }
