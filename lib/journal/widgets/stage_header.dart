@@ -22,6 +22,7 @@ class StageHeader extends StatelessWidget {
     this.onGarden,
     this.loading = false,
     this.caption,
+    this.byline,
   });
 
   /// Null when the plant has no entries yet.
@@ -46,6 +47,10 @@ class StageHeader extends StatelessWidget {
   /// Figma: the form headers, e.g. "New entry for". A small line above
   /// the name instead of the back and menu buttons.
   final String? caption;
+
+  /// Figma: the viewer's line above the name, "Grown by Idris · Started
+  /// 12 Sep 2026".
+  final String? byline;
 
   @override
   Widget build(BuildContext context) {
@@ -144,6 +149,20 @@ class StageHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (byline case final byline?) ...[
+          Text(
+            byline,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              // White at 90% on the coloured card, dark green on the grey.
+              color: grey ? _ink : _ink.withAlpha(230),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         Text(
           name,
           maxLines: 2,

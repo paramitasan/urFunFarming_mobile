@@ -6,7 +6,7 @@ import 'package:urfunfarming_mobile/widgets/app_button.dart';
 import 'package:urfunfarming_mobile/widgets/svg_icon.dart';
 
 /// Figma: Mobile / Empty state. A card with an icon, a title, a message
-/// and one button. Used for no journals, no plants, no entries, and for
+/// and one button (none when [buttonLabel] is null, like for viewers). Used for no journals, no plants, no entries, and for
 /// a load that failed (with Try again).
 ///
 /// [plain] is the "search, no results" look: no card behind it, a white
@@ -16,8 +16,8 @@ class JournalEmptyCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.message,
-    required this.buttonLabel,
-    required this.onPressed,
+    this.buttonLabel,
+    this.onPressed,
     this.icon = 'assets/icons/journal_sprout.svg',
     this.iconSize = 34,
     this.plain = false,
@@ -27,7 +27,7 @@ class JournalEmptyCard extends StatelessWidget {
 
   final String title;
   final String message;
-  final String buttonLabel;
+  final String? buttonLabel;
   final VoidCallback? onPressed;
   final String icon;
   final double iconSize;
@@ -79,8 +79,10 @@ class JournalEmptyCard extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppText.small.copyWith(color: AppColors.muted),
           ),
-          const SizedBox(height: 18), // 12 gap + 6 above the button
-          AppButton(label: buttonLabel, onPressed: onPressed),
+          if (buttonLabel case final label?) ...[
+            const SizedBox(height: 18), // 12 gap + 6 above the button
+            AppButton(label: label, onPressed: onPressed),
+          ],
         ],
       ),
     );

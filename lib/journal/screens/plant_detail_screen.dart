@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:urfunfarming_mobile/journal/format.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/screens/entry_form_screen.dart';
@@ -19,12 +20,22 @@ import 'package:urfunfarming_mobile/theme.dart';
 
 /// Figma: Plant journal · Plant detail. One plant's timeline, newest
 /// entry first.
+///
+/// With [readOnly] it is Figma's Viewer page, for buyers and visitors: the
+/// plant, who grows it and the timeline, but no menus and no + button.
 class PlantDetailScreen extends StatefulWidget {
-  const PlantDetailScreen({super.key, required this.plant});
+  const PlantDetailScreen({
+    super.key,
+    required this.plant,
+    this.readOnly = false,
+  });
 
   /// The plant from the list. Its latest stage colours the header right
   /// away, before the timeline has loaded.
   final JournalPlant plant;
+
+  /// Only looking: nothing can be changed here.
+  final bool readOnly;
 
   @override
   State<PlantDetailScreen> createState() => _PlantDetailScreenState();
@@ -45,6 +56,11 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
   Future<void> _load() =>
       context.read<JournalProvider>().loadDetail(widget.plant.id);
 
+  // Owner tools (menus, +, Add first entry) only for the owner, and never
+  // in the viewer's page.
+  bool _canEdit(PlantDetail? detail) =>
+      !widget.readOnly && detail != null && detail.isOwner;
+
   @override
   Widget build(BuildContext context) {
     final journal = context.watch<JournalProvider>();
@@ -60,7 +76,7 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
         _timeline(journal, detail, bars, failed),
         // Figma: New entry (floating), 16 px above the grower tools. Only
         // the owner can add entries, so it waits until we know who that is.
-        if (!failed && detail != null && detail.isOwner)
+        if (!failed && detail != null && _canEdit(detail))
           Positioned(
             right: 20,
             bottom: bars + 16,
@@ -97,11 +113,17 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
             name: detail?.plant.name ?? widget.plant.name,
             gardenName: detail?.plant.gardenName ?? widget.plant.gardenName,
             loading: !failed && detail == null,
+            byline: widget.readOnly && detail != null
+                ? 'Grown by ${detail.growerName} · Started '
+                    '${longDate(detail.plant.plantingDate)}'
+                : null,
             onBack: () => Navigator.of(context).maybePop(),
             // The gardens module has no page to open yet.
             onGarden: () => _say('Garden pages are coming soon.'),
             // While loading it shows faded; after that only for the owner.
-            onMenu: !failed && (detail == null || detail.isOwner)
+            onMenu: !widget.readOnly &&
+                    !failed &&
+                    (detail == null || detail.isOwner)
                 ? () => _openMenu(detail!)
                 : null,
           ),
@@ -212,6 +234,17 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
         ],
       ];
     }
+    if (detail.entries.isEmpty && !_canEdit(detail)) {
+      // Figma: Buyer · Plant detail · no entries yet. Nothing to add here.
+      return [
+        JournalEmptyCard(
+          title: 'No entries yet',
+          message: "${detail.growerName} hasn't logged anything for "
+              '${detail.plant.name} yet. Check back later to see how it '
+              'grows.',
+        ),
+      ];
+    }
     if (detail.entries.isEmpty) {
       // Figma: Plant detail · no entries yet. Also what is left after the
       // last entry is deleted.
@@ -240,7 +273,7 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
           entry: entry,
           previous: previous[entry.id],
           // Only the owner gets the menu.
-          onMenu: detail.isOwner ? () => _openEntryMenu(entry) : null,
+          onMenu: _canEdit(detail) ? () => _openEntryMenu(entry) : null,
           onPhoto: (i) => showPhotoViewer(
             context,
             plantName: detail.plant.name,
