@@ -262,18 +262,23 @@ class _TopButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
-      child: InkResponse(
-        onTap: onTap,
-        radius: 24,
-        child: SizedBox.square(
-          dimension: 40,
-          child: Align(
-            alignment: alignment,
-            child: SvgPicture.asset(
-              icon,
-              width: 24,
-              height: 24,
-              colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+      // Its own see-through Material, so the tap shade shows on top of the
+      // header's colour instead of under it.
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 24,
+          child: SizedBox.square(
+            dimension: 40,
+            child: Align(
+              alignment: alignment,
+              child: SvgPicture.asset(
+                icon,
+                width: 24,
+                height: 24,
+                colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+              ),
             ),
           ),
         ),

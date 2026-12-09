@@ -159,20 +159,24 @@ class _Pill extends StatelessWidget {
             container: true,
             button: true,
             label: 'Remove $label filter',
-            child: InkResponse(
-              onTap: onRemove,
-              radius: 16,
-              child: SizedBox.square(
-                dimension: 22,
-                child: Center(
-                  // Figma: the × in the pill's text colour at 75%.
-                  child: SvgPicture.asset(
-                    'assets/icons/journal_pill_x.svg',
-                    width: 14,
-                    height: 14,
-                    colorFilter: ColorFilter.mode(
-                      text.withAlpha(191),
-                      BlendMode.srcIn,
+            // Above the pill's colour, so the tap shade can be seen.
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkResponse(
+                onTap: onRemove,
+                radius: 16,
+                child: SizedBox.square(
+                  dimension: 22,
+                  child: Center(
+                    // Figma: the × in the pill's text colour at 75%.
+                    child: SvgPicture.asset(
+                      'assets/icons/journal_pill_x.svg',
+                      width: 14,
+                      height: 14,
+                      colorFilter: ColorFilter.mode(
+                        text.withAlpha(191),
+                        BlendMode.srcIn,
+                      ),
                     ),
                   ),
                 ),

@@ -140,17 +140,21 @@ class EntryCard extends StatelessWidget {
           Semantics(
             button: true,
             label: 'Entry menu',
-            child: InkResponse(
-              onTap: onMenu,
-              radius: 20,
-              child: SizedBox.square(
-                dimension: 36,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: SvgPicture.asset(
-                    'assets/icons/journal_dots_vertical.svg',
-                    width: 20,
-                    height: 20,
+            // Above the card's white, so the tap shade can be seen.
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkResponse(
+                onTap: onMenu,
+                radius: 20,
+                child: SizedBox.square(
+                  dimension: 36,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: SvgPicture.asset(
+                      'assets/icons/journal_dots_vertical.svg',
+                      width: 20,
+                      height: 20,
+                    ),
                   ),
                 ),
               ),

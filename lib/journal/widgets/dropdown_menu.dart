@@ -169,7 +169,9 @@ class _Row<T> extends StatelessWidget {
       button: true,
       child: InkWell(
         onTap: () => Navigator.of(context).pop(choice.value),
-        child: Container(
+        // Ink, not a Container colour, so the tap shade shows on the
+        // chosen row too.
+        child: Ink(
           height: _rowHeight,
           color: selected ? AppColors.navPressed : null,
           padding: const EdgeInsets.symmetric(horizontal: 14),

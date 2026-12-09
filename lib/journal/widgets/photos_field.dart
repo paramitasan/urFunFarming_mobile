@@ -388,22 +388,26 @@ class _PhotoTile extends StatelessWidget {
             child: Semantics(
               button: true,
               label: 'Remove photo $number',
-              child: InkResponse(
-                onTap: onRemove,
-                radius: 16,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFF5CFCA)),
-                  ),
-                  child: SvgPicture.asset(
-                    'assets/icons/journal_trash_small.svg',
-                    width: 12,
-                    height: 12,
+              // The white circle is the Material, so the tap shade shows
+              // on it, like the other buttons.
+              child: Material(
+                color: AppColors.surface,
+                shape: const CircleBorder(
+                  side: BorderSide(color: Color(0xFFF5CFCA)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkResponse(
+                  onTap: onRemove,
+                  radius: 16,
+                  child: SizedBox.square(
+                    dimension: 22,
+                    child: Center(
+                      child: SvgPicture.asset(
+                        'assets/icons/journal_trash_small.svg',
+                        width: 12,
+                        height: 12,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -423,32 +427,38 @@ class _AddTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
+    // The white fill is the Material and the dashes are drawn on top, so
+    // the tap shade shows in between.
+    return Material(
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(AppRadii.sm),
-      child: CustomPaint(
-        painter: const _DashedBox(radius: AppRadii.sm),
-        child: SizedBox(
-          width: 71,
-          height: 64,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SvgPicture.asset(
-                'assets/icons/journal_plus_small.svg',
-                width: 16,
-                height: 16,
-              ),
-              const SizedBox(height: 2),
-              const Text(
-                'Add',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.forest,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        child: CustomPaint(
+          foregroundPainter: const _DashedBox(radius: AppRadii.sm, fill: false),
+          child: SizedBox(
+            width: 71,
+            height: 64,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SvgPicture.asset(
+                  'assets/icons/journal_plus_small.svg',
+                  width: 16,
+                  height: 16,
                 ),
-              ),
-            ],
+                const SizedBox(height: 2),
+                const Text(
+                  'Add',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.forest,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -509,9 +519,12 @@ class _AddLinkButton extends StatelessWidget {
 
 /// A rounded box with a 1.5 px dashed green border and a white fill.
 class _DashedBox extends CustomPainter {
-  const _DashedBox({required this.radius});
+  const _DashedBox({required this.radius, this.fill = true});
 
   final double radius;
+
+  /// False for only the dashes, when a Material gives the white.
+  final bool fill;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -519,7 +532,7 @@ class _DashedBox extends CustomPainter {
       Offset.zero & size,
       Radius.circular(radius),
     );
-    canvas.drawRRect(box, Paint()..color = AppColors.surface);
+    if (fill) canvas.drawRRect(box, Paint()..color = AppColors.surface);
     final line = Paint()
       ..color = _dashed
       ..style = PaintingStyle.stroke
@@ -534,5 +547,6 @@ class _DashedBox extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DashedBox old) => old.radius != radius;
+  bool shouldRepaint(_DashedBox old) =>
+      old.radius != radius || old.fill != fill;
 }
