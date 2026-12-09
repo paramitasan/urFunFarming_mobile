@@ -1,6 +1,7 @@
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/gardens/models/garden.dart';
 import 'package:urfunfarming_mobile/gardens/models/planting.dart';
 import 'package:urfunfarming_mobile/gardens/screens/explore_gardens_page.dart';
@@ -10,6 +11,10 @@ import 'package:urfunfarming_mobile/gardens/screens/grower_listings_page.dart';
 import 'package:urfunfarming_mobile/gardens/screens/planting_detail_page.dart';
 import 'package:urfunfarming_mobile/gardens/screens/planting_form_page.dart';
 import 'package:urfunfarming_mobile/gardens/services/gardens_api.dart';
+import 'package:urfunfarming_mobile/journal/journal_api.dart';
+import 'package:urfunfarming_mobile/journal/journal_provider.dart';
+import 'package:urfunfarming_mobile/journal/models.dart';
+import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
 import 'package:urfunfarming_mobile/widgets/back_top_bar.dart';
@@ -75,7 +80,8 @@ class GardensNavigation {
           onDeletePlanting: ownerView
               ? (planting) => remember(_deletePlanting(routeContext, planting))
               : null,
-          onOpenPlanting: (planting) => _openPlanting(routeContext, planting),
+          onOpenPlanting: (planting) =>
+              _openPlanting(routeContext, garden, planting, ownerView),
           onOpenGrowerListings: marketplace == null
               ? null
               : (grower) => _openListings(routeContext, marketplace, grower),
@@ -110,11 +116,37 @@ class GardensNavigation {
     return saved == true;
   }
 
-  void _openPlanting(BuildContext context, Planting planting) {
+  // Opens the plant's journal page. Read-only when it's not your garden.
+  void _openPlanting(
+    BuildContext context,
+    Garden garden,
+    Planting planting,
+    bool ownerView,
+  ) {
+    final marketplace = market;
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => PlantingDetailPage(
-            api: api, planting: planting, onSessionCheck: onSessionCheck),
+        builder: (_) => marketplace == null
+            ? PlantingDetailPage(
+                api: api, planting: planting, onSessionCheck: onSessionCheck)
+            : ChangeNotifierProvider(
+                create: (_) => JournalProvider(JournalApi(marketplace)),
+                child: Scaffold(
+                  body: SafeArea(
+                    child: PlantDetailScreen(
+                      plant: JournalPlant(
+                        id: planting.id,
+                        name: planting.displayName,
+                        gardenName: garden.name,
+                        plantingDate: planting.plantingDate,
+                        isPublic: planting.journalIsPublic,
+                        entryCount: planting.journalEntryCount,
+                      ),
+                      readOnly: !ownerView,
+                    ),
+                  ),
+                ),
+              ),
       ),
     );
   }
