@@ -11,6 +11,7 @@ import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/screens/journal_list_screen.dart';
 import 'package:urfunfarming_mobile/journal/screens/new_journal_screen.dart';
+import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
 import 'package:urfunfarming_mobile/journal/validation.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 
@@ -100,6 +101,7 @@ Future<List<http.Request>> openNewJournal(
       // so its screens open under the app's bars.
       child: MaterialApp(
         home: Scaffold(
+          bottomNavigationBar: const Text('Bottom bar'),
           body: Navigator(
             key: journal,
             onGenerateRoute: (_) => MaterialPageRoute<void>(
@@ -203,9 +205,12 @@ void main() {
 
   testWidgets('Back to journal returns to the list', (tester) async {
     await openNewJournal(tester);
+    // Open over the whole app, like the other modules' forms.
+    expect(find.text('Bottom bar'), findsNothing);
     await tester.tap(find.text('Back to journal'));
     await tester.pumpAndSettle();
     expect(find.text('Which plant?'), findsNothing);
+    expect(find.text('Bottom bar'), findsOneWidget);
   });
 
   testWidgets('Next with a plant goes to step 2', (tester) async {
@@ -317,6 +322,9 @@ void main() {
     expect(find.text('Journal saved.'), findsOneWidget);
     expect(find.text('What did you notice?'), findsNothing);
     expect(find.text('Bok choy'), findsWidgets);
+    // The plant's page opens inside the journal, with the bars back.
+    expect(find.byType(PlantDetailScreen), findsOneWidget);
+    expect(find.text('Bottom bar'), findsOneWidget);
   });
 
   testWidgets('photos picked in step 3 are sent with the entry',

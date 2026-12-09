@@ -6,7 +6,6 @@ import 'package:urfunfarming_mobile/auth/auth_api.dart';
 import 'package:urfunfarming_mobile/journal/format.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
-import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
 import 'package:urfunfarming_mobile/journal/validation.dart';
 import 'package:urfunfarming_mobile/journal/widgets/choice_chips.dart';
 import 'package:urfunfarming_mobile/journal/widgets/dropdown_menu.dart';
@@ -227,9 +226,8 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
       message = "Entry saved, but visibility didn't update. You can change "
           'it on the plant page.';
     }
-    navigator.pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => PlantDetailScreen(plant: plant)),
-    );
+    // Back to the list with the new plant, which opens its page.
+    navigator.pop(plant);
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
