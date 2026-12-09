@@ -10,12 +10,27 @@ import 'package:urfunfarming_mobile/theme.dart';
 
 /// Figma: Mobile / Journal card. One plant on the list, showing its
 /// latest entry: stage ring, name and garden, stage and health, height,
-/// date and time, and whether the journal is public.
+/// date and time, and whether the journal is public. While managing, the
+/// chevron makes way for a Public/Private button and a delete button.
 class JournalCard extends StatelessWidget {
-  const JournalCard({super.key, required this.plant, required this.onTap});
+  const JournalCard({
+    super.key,
+    required this.plant,
+    required this.onTap,
+    this.managing = false,
+    this.onVisibility,
+    this.onDelete,
+  });
 
   final JournalPlant plant;
   final VoidCallback onTap;
+
+  /// Figma: Journal card, managing.
+  final bool managing;
+
+  /// Null while the change is being sent, so it can't be tapped twice.
+  final VoidCallback? onVisibility;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +53,7 @@ class JournalCard extends StatelessWidget {
                 const EmptyStageRing()
               else
                 StageRing(stage: latest.stage, health: latest.health),
-              const SizedBox(width: 10),
+              SizedBox(width: managing ? 8 : 10),
               Expanded(
                 // Figma's "normal" line height for Poppins is 1.5.
                 child: DefaultTextStyle.merge(
@@ -46,12 +61,23 @@ class JournalCard extends StatelessWidget {
                   child: _info(latest),
                 ),
               ),
-              const SizedBox(width: 10),
-              SvgPicture.asset(
-                'assets/icons/journal_chevron.svg',
-                width: 20,
-                height: 20,
-              ),
+              if (managing) ...[
+                const SizedBox(width: 8),
+                _VisibilityButton(
+                  name: plant.name,
+                  isPublic: plant.isPublic,
+                  onPressed: onVisibility,
+                ),
+                const SizedBox(width: 8),
+                _DeleteButton(name: plant.name, onPressed: onDelete),
+              ] else ...[
+                const SizedBox(width: 10),
+                SvgPicture.asset(
+                  'assets/icons/journal_chevron.svg',
+                  width: 20,
+                  height: 20,
+                ),
+              ],
             ],
           ),
         ),
@@ -119,10 +145,12 @@ class JournalCard extends StatelessWidget {
                 text: '${shortDate(latest.date)} · ${timeText(latest.time)}',
               ),
             ],
-            _Fact(
-              icon: plant.isPublic ? 'world' : 'lock',
-              text: plant.isPublic ? 'Public' : 'Private',
-            ),
+            // While managing, the round button shows it instead.
+            if (!managing)
+              _Fact(
+                icon: plant.isPublic ? 'world' : 'lock',
+                text: plant.isPublic ? 'Public' : 'Private',
+              ),
           ],
         ),
       ],
@@ -192,6 +220,94 @@ class _Fact extends StatelessWidget {
         const SizedBox(width: 4),
         Text(text, style: style),
       ],
+    );
+  }
+}
+
+/// Figma: Mobile / Visibility button. A globe on green when public, a lock
+/// on grey when private. Tapping switches it.
+class _VisibilityButton extends StatelessWidget {
+  const _VisibilityButton({
+    required this.name,
+    required this.isPublic,
+    required this.onPressed,
+  });
+
+  final String name;
+  final bool isPublic;
+  final VoidCallback? onPressed;
+
+  // Figma: the private button's grey.
+  static const _privateFill = Color(0xFFEEF2EE);
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: isPublic
+          ? '$name is public. Make it private'
+          : '$name is '
+              'private. Make it public',
+      excludeSemantics: true,
+      child: Material(
+        color: isPublic ? AppColors.border : _privateFill,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: SizedBox.square(
+            dimension: 36,
+            child: Center(
+              child: SvgPicture.asset(
+                isPublic
+                    ? 'assets/icons/journal_manage_world.svg'
+                    : 'assets/icons/journal_manage_lock.svg',
+                width: 18,
+                height: 18,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Figma: Mobile / Delete button. A red trash in a white circle with a
+/// light red border.
+class _DeleteButton extends StatelessWidget {
+  const _DeleteButton({required this.name, required this.onPressed});
+
+  final String name;
+  final VoidCallback? onPressed;
+
+  // Figma: the delete button's border.
+  static const _border = Color(0xFFE9C3B9);
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Delete $name journal',
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.surface,
+        shape: const CircleBorder(side: BorderSide(color: _border)),
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: SizedBox.square(
+            dimension: 36,
+            child: Center(
+              child: SvgPicture.asset(
+                'assets/icons/journal_manage_trash.svg',
+                width: 18,
+                height: 18,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

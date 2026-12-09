@@ -3,10 +3,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
+import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/screens/new_journal_screen.dart';
 import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
 import 'package:urfunfarming_mobile/journal/widgets/add_button.dart';
 import 'package:urfunfarming_mobile/journal/widgets/active_filters.dart';
+import 'package:urfunfarming_mobile/journal/widgets/delete_sheet.dart';
 import 'package:urfunfarming_mobile/journal/widgets/filters_sheet.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card_skeleton.dart';
@@ -14,6 +16,7 @@ import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_icon_button.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_pagination.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_search_field.dart';
+import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
 /// Figma: Plant journal · List. The grower's journals, one card per plant.
@@ -28,6 +31,13 @@ class _JournalListScreenState extends State<JournalListScreen> {
   // Starts with the provider's search, so it shows again after coming back.
   late final _search =
       TextEditingController(text: context.read<JournalProvider>().query);
+
+  // Figma: List, managing. Manage turns it on, Done turns it off.
+  bool _managing = false;
+
+  // Plants whose Public/Private change is being sent, so a second tap
+  // waits for the first.
+  final Set<int> _switching = {};
 
   @override
   void dispose() {
@@ -53,19 +63,45 @@ class _JournalListScreenState extends State<JournalListScreen> {
             journal.plants.isEmpty &&
             journal.query.isEmpty &&
             !journal.hasFilters);
+    // With nothing left to manage (the last journal deleted), managing
+    // ends by itself.
+    final managing = _managing && !nothingToShow;
     // How much of the bottom the floating bars cover.
     final bars = MediaQuery.paddingOf(context).bottom;
     return Stack(
       children: [
-        _list(journal, name, nothingToShow, bars),
-        // Figma: the + sits 16 px above the grower tools, 20 px from the right.
-        Positioned(
-          right: 20,
-          bottom: bars + 16,
-          child: AddButton(label: 'New journal', onPressed: _newJournal),
-        ),
+        _list(journal, name, nothingToShow, managing, bars),
+        // Figma: the + sits 16 px above the grower tools, 20 px from the
+        // right. Managing has no +.
+        if (!managing)
+          Positioned(
+            right: 20,
+            bottom: bars + 16,
+            child: AddButton(label: 'New journal', onPressed: _newJournal),
+          ),
       ],
     );
+  }
+
+  Future<void> _switchVisibility(JournalPlant plant) async {
+    final journal = context.read<JournalProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _switching.add(plant.id));
+    try {
+      final message = await journal.setVisibility(plant.id, !plant.isPublic);
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    } on MarketFailure catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+    if (mounted) setState(() => _switching.remove(plant.id));
+  }
+
+  Future<void> _deleteJournal(JournalPlant plant) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final message = await showDeleteJournalSheet(context, plant);
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   /// Opens the 3-step new journal inside the journal's own navigator.
@@ -79,6 +115,7 @@ class _JournalListScreenState extends State<JournalListScreen> {
     JournalProvider journal,
     String name,
     bool nothingToShow,
+    bool managing,
     double bars,
   ) {
     return RefreshIndicator(
@@ -102,14 +139,14 @@ class _JournalListScreenState extends State<JournalListScreen> {
                     style: AppText.h1.copyWith(color: AppColors.forest),
                   ),
                 ),
-                if (!nothingToShow)
+                if (managing)
+                  _DoneButton(
+                      onPressed: () => setState(() => _managing = false))
+                else if (!nothingToShow)
                   JournalIconButton(
                     icon: 'assets/icons/journal_edit.svg',
                     label: 'Manage',
-                    // Managing mode comes in a later piece.
-                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Manage is coming soon.')),
-                    ),
+                    onPressed: () => setState(() => _managing = true),
                   ),
               ],
             ),
@@ -131,14 +168,21 @@ class _JournalListScreenState extends State<JournalListScreen> {
               const ActiveFilters(),
               const SizedBox(height: 14),
             ],
+            if (managing) ...[
+              const Text(
+                'Switch Public or Private, or delete a plant journal.',
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+              const SizedBox(height: 14),
+            ],
           ],
-          ..._body(journal),
+          ..._body(journal, managing),
         ],
       ),
     );
   }
 
-  List<Widget> _body(JournalProvider journal) {
+  List<Widget> _body(JournalProvider journal, bool managing) {
     switch (journal.listStatus) {
       case LoadStatus.loading:
         return [
@@ -209,6 +253,11 @@ class _JournalListScreenState extends State<JournalListScreen> {
           for (final plant in journal.plants) ...[
             JournalCard(
               plant: plant,
+              managing: managing,
+              onVisibility: _switching.contains(plant.id)
+                  ? null
+                  : () => _switchVisibility(plant),
+              onDelete: () => _deleteJournal(plant),
               // Opens inside the journal's own navigator, so the app's
               // bars stay on screen.
               onTap: () => Navigator.of(context).push(
@@ -230,5 +279,35 @@ class _JournalListScreenState extends State<JournalListScreen> {
           ],
         ];
     }
+  }
+}
+
+/// Figma: Done button. A dark green pill that ends managing.
+class _DoneButton extends StatelessWidget {
+  const _DoneButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.forest,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        onTap: onPressed,
+        customBorder: const StadiumBorder(),
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+          child: Text(
+            'Done',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
