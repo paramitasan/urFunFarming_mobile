@@ -42,6 +42,7 @@ enum JournalSort {
   recent('recent', 'Recently updated'),
   oldest('oldest', 'Oldest update first'),
   aToZ('name', 'Plant name (A–Z)'),
+  zToA('name_desc', 'Plant name (Z–A)'),
   tallest('tallest', 'Tallest first');
 
   const JournalSort(this.api, this.label);
