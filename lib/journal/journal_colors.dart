@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
+import 'package:urfunfarming_mobile/theme.dart';
 
 /// The colours of one stage or health value, from the Figma "stage/*" and
 /// "health/*" tokens. Tags use text, fill and border; the header card,
@@ -58,8 +59,8 @@ extension StageColors on Stage {
 extension HealthColors on Health {
   TagColors get colors => switch (this) {
         Health.healthy => const TagColors(
-            text: Color(0xFF125133),
-            fill: Color(0xFFD9EDDF),
+            text: AppColors.forest,
+            fill: AppColors.border,
             border: Color(0xFFBDD7C7),
             solid: Color(0xFF21A66B),
           ),
@@ -70,10 +71,10 @@ extension HealthColors on Health {
             solid: Color(0xFFD9A400),
           ),
         Health.pest => const TagColors(
-            text: Color(0xFFB5452F),
+            text: AppColors.danger,
             fill: Color(0xFFF8E3DE),
             border: Color(0xFFEFCDC5),
-            solid: Color(0xFFB5452F),
+            solid: AppColors.danger,
           ),
       };
 }
@@ -103,8 +104,8 @@ extension StageDot on Stage {
 /// Figma: "health/*/dot".
 extension HealthDot on Health {
   Color get dot => switch (this) {
-        Health.healthy => const Color(0xFF21C37E),
+        Health.healthy => AppColors.primary,
         Health.attention => const Color(0xFFD9A300),
-        Health.pest => const Color(0xFFB5452F),
+        Health.pest => AppColors.danger,
       };
 }

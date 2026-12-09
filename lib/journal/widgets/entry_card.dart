@@ -108,7 +108,7 @@ class EntryCard extends StatelessWidget {
                 Text(
                   longDate(entry.date),
                   style: const TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: AppColors.forest,
                   ),
@@ -116,8 +116,7 @@ class EntryCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   '· ${timeText(entry.time)}',
-                  style:
-                      const TextStyle(fontSize: 12.5, color: AppColors.muted),
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
               ],
             ),
