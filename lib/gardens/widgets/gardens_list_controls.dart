@@ -115,6 +115,7 @@ class GardensSortToolbar extends StatelessWidget {
   const GardensSortToolbar({
     super.key,
     required this.countLabel,
+    this.subtitle,
     required this.sortLabel,
     required this.sort,
     required this.options,
@@ -122,6 +123,7 @@ class GardensSortToolbar extends StatelessWidget {
   });
 
   final String countLabel;
+  final String? subtitle;
   final String sortLabel;
   final String sort;
   final Map<String, String> options;
@@ -129,7 +131,18 @@ class GardensSortToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final heading = Text(countLabel, style: AppText.h3);
+    final description = subtitle;
+    final heading = description == null
+        ? Text(countLabel, style: AppText.h3)
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(countLabel, style: AppText.h3),
+              const SizedBox(height: 4),
+              Text(description,
+                  style: AppText.small.copyWith(color: AppColors.muted)),
+            ],
+          );
     final dropdown = GardensSelect(
       label: sortLabel,
       value: sort,
