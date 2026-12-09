@@ -8,6 +8,7 @@ import 'package:urfunfarming_mobile/gardens/models/garden.dart';
 import 'package:urfunfarming_mobile/gardens/models/garden_results.dart';
 import 'package:urfunfarming_mobile/gardens/services/gardens_api.dart';
 import 'package:urfunfarming_mobile/gardens/widgets/garden_card.dart';
+import 'package:urfunfarming_mobile/gardens/widgets/gardens_list_controls.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
@@ -209,29 +210,14 @@ class _GardensListState extends State<_GardensList> {
                     style: AppText.body.copyWith(color: AppColors.muted),
                   ),
                   const SizedBox(height: 24),
-                  TextField(
+                  GardensSearchField(
                     controller: _search,
+                    label: 'Search my gardens',
                     onChanged: _searchChanged,
                     onSubmitted: (_) => _reload(),
-                    textInputAction: TextInputAction.search,
-                    maxLength: 100,
-                    decoration: InputDecoration(
-                      labelText: 'Search my gardens',
-                      counterText: '',
-                      prefixIcon:
-                          const Icon(Icons.search, color: AppColors.muted),
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppRadii.md)),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                        borderSide: const BorderSide(color: AppColors.field),
-                      ),
-                    ),
                   ),
                   const SizedBox(height: 12),
-                  _GardenSelect(
+                  GardensSelect(
                     label: 'Location',
                     value: _location,
                     options: {
@@ -262,76 +248,41 @@ class _GardensListState extends State<_GardensList> {
     const options = {
       '': ('All', 'total'),
       'public': ('Public', 'public'),
-      'private': ('Private', 'private')
+      'private': ('Private', 'private'),
     };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              children: [
-                const Text('Filters', style: AppText.h3),
-                Wrap(
-                  spacing: 4,
-                  children: [
-                    TextButton(
-                      onPressed: () =>
-                          setState(() => _showFilters = !_showFilters),
-                      child:
-                          Text(_showFilters ? 'Hide filters' : 'Show filters'),
-                    ),
-                    TextButton(onPressed: _reset, child: const Text('Reset')),
-                  ],
-                ),
-              ],
-            ),
-            if (_showFilters)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final entry in options.entries)
-                      ChoiceChip(
-                        label: Text(
-                          counts.containsKey(entry.value.$2)
-                              ? '${entry.value.$1} (${counts[entry.value.$2]})'
-                              : entry.value.$1,
-                        ),
-                        selected: _visibility == entry.key,
-                        onSelected: (_) {
-                          _visibility = entry.key;
-                          _reload();
-                        },
-                      ),
-                  ],
-                ),
+    return GardensFilterPanel(
+      expanded: _showFilters,
+      onToggle: () => setState(() => _showFilters = !_showFilters),
+      onReset: _reset,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          for (final entry in options.entries)
+            ChoiceChip(
+              label: Text(
+                counts.containsKey(entry.value.$2)
+                    ? '${entry.value.$1} (${counts[entry.value.$2]})'
+                    : entry.value.$1,
               ),
-          ],
-        ),
+              selected: _visibility == entry.key,
+              onSelected: (_) {
+                _visibility = entry.key;
+                _reload();
+              },
+            ),
+        ],
       ),
     );
   }
 
   Widget _resultsToolbar(int? count) {
-    final countLabel = Text(
-      count == null ? 'Gardens' : (count == 1 ? '1 garden' : '$count gardens'),
-      style: AppText.h3,
-    );
-    final sort = _GardenSelect(
-      label: 'Sort gardens',
-      value: _sort,
+    return GardensSortToolbar(
+      countLabel: count == null
+          ? 'Gardens'
+          : (count == 1 ? '1 garden' : '$count gardens'),
+      sortLabel: 'Sort gardens',
+      sort: _sort,
       options: const {
         'newest': 'Newest first',
         'oldest': 'Oldest first',
@@ -340,23 +291,6 @@ class _GardensListState extends State<_GardensList> {
       onChanged: (value) {
         _sort = value;
         _reload();
-      },
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth >= 540) {
-          return Row(
-            children: [
-              Expanded(child: countLabel),
-              const SizedBox(width: 16),
-              SizedBox(width: 200, child: sort)
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [countLabel, const SizedBox(height: 8), sort],
-        );
       },
     );
   }
@@ -375,7 +309,7 @@ class _GardensListState extends State<_GardensList> {
     if (snapshot.hasError) {
       final error = snapshot.error;
       return [
-        _GardenListMessage(
+        GardensListMessage(
           title: 'Could not load gardens',
           message:
               error is MarketFailure ? error.message : 'Try again in a moment.',
@@ -389,7 +323,7 @@ class _GardensListState extends State<_GardensList> {
     final gardens = snapshot.requireData.results;
     if (gardens.isEmpty) {
       return [
-        _GardenListMessage(
+        GardensListMessage(
           title: _hasFilters ? 'No matching gardens' : 'No gardens yet',
           message: _hasFilters
               ? 'Try a different search or clear the filters.'
@@ -417,92 +351,5 @@ class _GardensListState extends State<_GardensList> {
           ),
         ),
     ];
-  }
-}
-
-class _GardenSelect extends StatelessWidget {
-  const _GardenSelect({
-    required this.label,
-    required this.value,
-    required this.options,
-    required this.onChanged,
-  });
-
-  final String label;
-  final String value;
-  final Map<String, String> options;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: label,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          border: Border.all(color: AppColors.field),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: value,
-              isExpanded: true,
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyLarge
-                  ?.copyWith(color: AppColors.forest),
-              items: [
-                for (final option in options.entries)
-                  DropdownMenuItem(
-                    value: option.key,
-                    child: Text(option.value, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (selection) {
-                if (selection != null && selection != value) {
-                  onChanged(selection);
-                }
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GardenListMessage extends StatelessWidget {
-  const _GardenListMessage(
-      {required this.title, required this.message, this.action});
-
-  final String title;
-  final String message;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            Text(title, textAlign: TextAlign.center, style: AppText.h3),
-            const SizedBox(height: 8),
-            Text(message,
-                textAlign: TextAlign.center,
-                style: AppText.small.copyWith(color: AppColors.muted)),
-            if (action != null) ...[const SizedBox(height: 12), action!],
-          ],
-        ),
-      ),
-    );
   }
 }
