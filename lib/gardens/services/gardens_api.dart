@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:urfunfarming_mobile/auth/auth_api.dart';
 import 'package:urfunfarming_mobile/gardens/models/garden.dart';
 import 'package:urfunfarming_mobile/gardens/models/garden_results.dart';
+import 'package:urfunfarming_mobile/gardens/models/plant_journal.dart';
 import 'package:urfunfarming_mobile/gardens/models/planting.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 
@@ -116,6 +117,15 @@ class GardensApi {
   Future<Planting> planting(int gardenId, int plantingId) async {
     final response = await _call('GET', _plantingPath(gardenId, plantingId));
     return Planting.fromJson(_json(response));
+  }
+
+  Future<PlantJournal> plantJournal(int plantingId) async {
+    final response = await _call(
+      'GET',
+      '/api/journal/plants/$plantingId/',
+      publicRead: true,
+    );
+    return PlantJournal.fromJson(_json(response));
   }
 
   Future<Planting> savePlanting({
