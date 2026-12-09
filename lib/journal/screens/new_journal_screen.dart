@@ -2,14 +2,17 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:urfunfarming_mobile/auth/auth_api.dart';
 import 'package:urfunfarming_mobile/journal/format.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
+import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
 import 'package:urfunfarming_mobile/journal/validation.dart';
 import 'package:urfunfarming_mobile/journal/widgets/choice_chips.dart';
 import 'package:urfunfarming_mobile/journal/widgets/dropdown_menu.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_fields.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_button.dart';
+import 'package:urfunfarming_mobile/journal/widgets/photos_field.dart';
 import 'package:urfunfarming_mobile/journal/widgets/visibility_picker.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
@@ -40,10 +43,28 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
   Stage _stage = Stage.seedling;
   Health _health = Health.healthy;
 
+  // Step 3: what the grower noticed, and photo links.
+  final _observation = TextEditingController();
+  final List<String> _photos = [];
+
   // One message per field, keyed like the API, and the banner on top.
   Map<String, String> _errors = {};
   String? _banner;
+  bool _saving = false;
   final _scroll = ScrollController();
+
+  // Which step each field is on, keyed like the API, so an error from
+  // the server opens the right step.
+  static const _stepOf = {
+    'planting': 1,
+    'date': 2,
+    'time': 2,
+    'height_cm': 2,
+    'stage': 2,
+    'health': 2,
+    'observation': 3,
+    'photo_urls': 3,
+  };
 
   @override
   void initState() {
@@ -55,6 +76,7 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
   @override
   void dispose() {
     _height.dispose();
+    _observation.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -98,19 +120,19 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
     if (picked != null) setState(() => _time = picked);
   }
 
-  // Step 2's rules are the entry form's, for its own fields only.
-  Map<String, String> _stepTwoErrors() {
+  // The entry form's rules, keeping only the errors of one step.
+  Map<String, String> _errorsOfStep(int step) {
     final all = validateEntry(
       date: _date,
       time: _apiTime,
       height: _height.text,
-      // Step 3 is checked on its own.
-      observation: '-',
+      observation: _observation.text,
       plantingDate: _plant!.plantingDate,
+      photoCount: _photos.length,
     );
     return {
-      for (final key in const ['date', 'time', 'height_cm'])
-        if (all[key] != null) key: all[key]!,
+      for (final MapEntry(:key, :value) in all.entries)
+        if (_stepOf[key] == step) key: value,
     };
   }
 
@@ -122,7 +144,7 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
       );
     }
     if (_step == 2) {
-      final errors = _stepTwoErrors();
+      final errors = _errorsOfStep(2);
       if (errors.isNotEmpty) {
         return _showErrors(
           errors,
@@ -131,10 +153,87 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
               : null,
         );
       }
-      // Step 3 comes in the next part.
-      return;
     }
     _goTo(_step + 1);
+  }
+
+  /// Saves the journal: first the entry, then the visibility. Nothing is
+  /// sent before this, so Cancel on any step leaves no half journal.
+  Future<void> _save() async {
+    final errors = _errorsOfStep(3);
+    if (errors.isNotEmpty) {
+      return _showErrors(
+        errors,
+        errors.containsValue(observationRequired)
+            ? 'Some required fields are empty. Fill them in to save this '
+                'entry.'
+            : null,
+      );
+    }
+
+    setState(() => _saving = true);
+    final journal = context.read<JournalProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final plant = _plant!;
+    try {
+      await journal.createEntry(
+        plantId: plant.id,
+        date: _date,
+        time: _apiTime,
+        heightCm: parseHeight(_height.text)!,
+        stage: _stage,
+        health: _health,
+        observation: _observation.text,
+        photoUrls: _photos,
+      );
+    } on FormFailure catch (e) {
+      // The entry was not saved, so the visibility is not sent either.
+      _showServerErrors(e);
+      if (mounted) setState(() => _saving = false);
+      return;
+    } on MarketFailure catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
+
+    // The entry is saved now. Saving again would make a second entry, so
+    // the form closes whatever the visibility call does.
+    var message = 'Journal saved.';
+    try {
+      await journal.setVisibility(plant.id, _isPublic);
+    } on MarketFailure {
+      message = "Entry saved, but visibility didn't update. You can change "
+          'it on the plant page.';
+    }
+    navigator.pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => PlantDetailScreen(plant: plant)),
+    );
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // The server's messages go under their fields, on the first step that
+  // has one. Anything not about one field goes in the banner.
+  void _showServerErrors(FormFailure e) {
+    if (!mounted) return;
+    final fields = {
+      for (final key in e.fields.keys)
+        if (_stepOf.containsKey(key)) key: e[key]!,
+    };
+    final other = [
+      for (final MapEntry(:key, :value) in e.fields.entries)
+        if (!_stepOf.containsKey(key)) ...value,
+    ];
+    final steps = [for (final key in fields.keys) _stepOf[key]!];
+    setState(() {
+      if (steps.isNotEmpty) _step = steps.reduce((a, b) => a < b ? a : b);
+    });
+    _showErrors(
+      fields,
+      // With no field to point at, the banner still says what went wrong.
+      other.isNotEmpty ? other.join(' ') : (fields.isEmpty ? e.message : null),
+    );
   }
 
   void _goTo(int step) {
@@ -185,9 +284,13 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
               title: 'Which plant?',
               subtitle: 'Start a journal for one of your plants.',
             ),
-          _ => const _Heading(
+          2 => const _Heading(
               title: 'How is it doing?',
               subtitle: 'Measure it and pick its stage.',
+            ),
+          _ => const _Heading(
+              title: 'What did you notice?',
+              subtitle: 'Write it down and add photos if you like.',
             ),
         },
         const SizedBox(height: 14),
@@ -197,7 +300,8 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
             const RequiredNote(),
             ...switch (_step) {
               1 => _stepOne(),
-              _ => _stepTwo(),
+              2 => _stepTwo(),
+              _ => _stepThree(),
             },
             const Divider(height: 1, thickness: 1, color: AppColors.border),
             _actions(),
@@ -260,31 +364,69 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
     ];
   }
 
+  List<Widget> _stepThree() {
+    return [
+      FieldBox(
+        label: 'Observation',
+        required: true,
+        error: _errors['observation'],
+        helper: 'Include what you did, like watering or pruning.',
+        child: JournalTextField(
+          controller: _observation,
+          hasError: _errors.containsKey('observation'),
+          hint: 'What did you notice? New leaves, flowers, fruit, pests, '
+              'color changes...',
+          multiline: true,
+        ),
+      ),
+      PhotosField(
+        links: _photos,
+        error: _errors['photo_urls'],
+        onAdd: (link) => setState(() => _photos.add(link)),
+        onRemove: (index) => setState(() => _photos.removeAt(index)),
+      ),
+    ];
+  }
+
   /// Figma: Actions. Cancel on the left; Back (after step 1) and Next on
-  /// the right.
+  /// the right, or Save on the last step.
   Widget _actions() {
+    final cancel = JournalButton(
+      label: 'Cancel',
+      style: JournalButtonStyle.ghost,
+      onPressed: _saving ? null : () => Navigator.of(context).maybePop(),
+    );
+    final forward = _step < 3
+        ? JournalButton(label: 'Next', onPressed: _next)
+        : JournalButton(
+            // Not in Figma: the label while the journal is being sent.
+            label: _saving ? 'Saving…' : 'Save',
+            onPressed: _saving ? null : _save,
+          );
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        JournalButton(
-          label: 'Cancel',
-          style: JournalButtonStyle.ghost,
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_step > 1) ...[
-              JournalButton(
-                label: 'Back',
-                style: JournalButtonStyle.ghost,
-                onPressed: () => _goTo(_step - 1),
-              ),
-              const SizedBox(width: 8),
+        // Cancel on the left and Back next to Next, like Figma. With large
+        // text, if they don't fit, Back goes under Cancel and the last
+        // button stays right, like the entry form.
+        Expanded(
+          child: OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            spacing: 8,
+            overflowSpacing: 8,
+            children: [
+              cancel,
+              if (_step > 1)
+                JournalButton(
+                  label: 'Back',
+                  style: JournalButtonStyle.ghost,
+                  onPressed: _saving ? null : () => _goTo(_step - 1),
+                ),
             ],
-            JournalButton(label: 'Next', onPressed: _next),
-          ],
+          ),
         ),
+        const SizedBox(width: 8),
+        forward,
       ],
     );
   }

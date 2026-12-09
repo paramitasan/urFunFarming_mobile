@@ -58,9 +58,6 @@ Map<String, String> validateEntry({
   return errors;
 }
 
-// The schemes Django's URLField accepts.
-const _schemes = {'http', 'https', 'ftp', 'ftps'};
-
 /// The link as it will be saved. Like the website, a link typed without
 /// a scheme ("example.com/a.jpg") gets https:// in front.
 String photoLink(String link) {
@@ -68,14 +65,16 @@ String photoLink(String link) {
   return text.contains('://') ? text : 'https://$text';
 }
 
-/// Checks one photo link before it is added. Null when it looks ok.
+/// Checks one photo link before it is added. Null when it looks ok. Only
+/// https links, so photos never load over a plain connection.
 String? photoLinkError(String link) {
   if (link.trim().isEmpty) return 'Please paste an image link.';
   final uri = Uri.tryParse(photoLink(link));
-  if (uri == null ||
-      !_schemes.contains(uri.scheme.toLowerCase()) ||
-      !uri.host.contains('.')) {
+  if (uri == null || !uri.host.contains('.')) {
     return 'Please paste a valid image link.';
+  }
+  if (uri.scheme.toLowerCase() != 'https') {
+    return 'Please use a link that starts with https://.';
   }
   return null;
 }

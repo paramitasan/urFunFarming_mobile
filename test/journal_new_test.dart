@@ -10,8 +10,31 @@ import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/screens/journal_list_screen.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 
-http.Response reply(Object body) => http.Response(jsonEncode(body), 200,
-    headers: {'content-type': 'application/json'});
+http.Response reply(Object body, [int status = 200]) =>
+    http.Response(jsonEncode(body), status,
+        headers: {'content-type': 'application/json'});
+
+/// The entry the server sends back after saving one.
+final entryJson = {
+  'id': 50,
+  'planting': 2,
+  'date': '2026-10-24',
+  'time': '07:30:00',
+  'height_cm': 12,
+  'stage': 'seedling',
+  'health': 'healthy',
+  'observation': 'First leaves.',
+  'photos': [],
+};
+
+/// Bok choy's page after saving.
+final detailJson = {
+  ...plantJson(2, 'Bok choy', 'Balcony Pots'),
+  'day_number': 54,
+  'grower_name': 'Idris',
+  'is_owner': true,
+  'entries': [entryJson],
+};
 
 Map<String, Object?> plantJson(int id, String name, String garden) => {
       'id': id,
@@ -22,11 +45,23 @@ Map<String, Object?> plantJson(int id, String name, String garden) => {
     };
 
 /// The journal list with a fake server, then the New journal form opened
-/// from its + button.
-Future<void> openNewJournal(WidgetTester tester) async {
+/// from its + button. [server] answers the saves; every request it gets
+/// lands in the returned list.
+Future<List<http.Request>> openNewJournal(
+  WidgetTester tester, {
+  Future<http.Response> Function(http.Request)? server,
+}) async {
+  final sent = <http.Request>[];
   final api = MarketApi(
     Uri.parse('https://example.test'),
     MockClient((request) async {
+      if (request.method == 'POST') {
+        sent.add(request);
+        return server!(request);
+      }
+      if (request.url.path == '/api/journal/plants/2/') {
+        return reply(detailJson);
+      }
       if (request.url.path == '/api/journal/my-plants/') {
         return reply({
           'count': 2,
@@ -64,6 +99,7 @@ Future<void> openNewJournal(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(find.byTooltip('New journal').first);
   await tester.pumpAndSettle();
+  return sent;
 }
 
 /// Scrolls a button into view, then taps it. Step 2 is taller than the
@@ -83,6 +119,24 @@ Future<void> goToStepTwo(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text('Next'));
   await tester.pumpAndSettle();
+}
+
+/// Fills step 1 (Bok choy, Public) and step 2 (12 cm), then opens step 3.
+Future<void> goToStepThree(WidgetTester tester) async {
+  await tester.tap(find.text('Choose a plant'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.textContaining('Bok choy', findRichText: true));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Public'));
+  await tapButton(tester, 'Next');
+  await tester.enterText(find.byType(TextField), '12');
+  await tapButton(tester, 'Next');
+}
+
+/// Writes the observation and taps Save.
+Future<void> saveWith(WidgetTester tester, String observation) async {
+  await tester.enterText(find.byType(TextField).first, observation);
+  await tapButton(tester, 'Save');
 }
 
 void main() {
@@ -168,5 +222,108 @@ void main() {
     // And the height is still there in step 2.
     await tapButton(tester, 'Next');
     expect(find.text('12'), findsOneWidget);
+  });
+
+  testWidgets('Save without an observation shows the errors', (tester) async {
+    final sent = await openNewJournal(tester);
+    await goToStepThree(tester);
+    expect(find.text('What did you notice?'), findsOneWidget);
+
+    await tapButton(tester, 'Save');
+
+    expect(
+      find.text('Some required fields are empty. Fill them in to save this '
+          'entry.'),
+      findsOneWidget,
+    );
+    expect(find.text('Please write what you noticed.'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets(
+      'Save sends the entry, then the visibility, then opens the '
+      'plant', (tester) async {
+    final sent = await openNewJournal(
+      tester,
+      server: (request) async => request.url.path.endsWith('/visibility/')
+          ? reply({'is_public': true, 'message': 'Bok choy is now public.'})
+          : reply(entryJson, 201),
+    );
+    await goToStepThree(tester);
+    await saveWith(tester, 'First leaves.');
+
+    expect(sent, hasLength(2));
+    expect(sent[0].url.path, '/api/journal/entries/');
+    final entry = jsonDecode(sent[0].body) as Map;
+    expect(entry['planting'], 2);
+    expect(entry['height_cm'], 12);
+    expect(entry['observation'], 'First leaves.');
+    expect(sent[1].url.path, '/api/journal/plants/2/visibility/');
+    expect(jsonDecode(sent[1].body), {'is_public': true});
+
+    expect(find.text('Journal saved.'), findsOneWidget);
+    expect(find.text('What did you notice?'), findsNothing);
+    expect(find.text('Bok choy'), findsWidgets);
+  });
+
+  testWidgets('a server error on the height goes back to step 2',
+      (tester) async {
+    final sent = await openNewJournal(
+      tester,
+      server: (request) async => reply({
+        'errors': {
+          'height_cm': ['Ensure this value is greater than or equal to 0.'],
+        },
+      }, 400),
+    );
+    await goToStepThree(tester);
+    await saveWith(tester, 'First leaves.');
+
+    // Only the entry was sent; no visibility after a failed entry.
+    expect(sent, hasLength(1));
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+    expect(
+      find.text('Ensure this value is greater than or equal to 0.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('if only the visibility fails, the plant still opens',
+      (tester) async {
+    final sent = await openNewJournal(
+      tester,
+      server: (request) async => request.url.path.endsWith('/visibility/')
+          ? reply({'detail': 'Something went wrong.'}, 500)
+          : reply(entryJson, 201),
+    );
+    await goToStepThree(tester);
+    await saveWith(tester, 'First leaves.');
+
+    expect(sent, hasLength(2));
+    expect(
+      find.text("Entry saved, but visibility didn't update. You can change "
+          'it on the plant page.'),
+      findsOneWidget,
+    );
+    // The form is gone, so Save can't make a second entry.
+    expect(find.text('Save'), findsNothing);
+    expect(find.text('What did you notice?'), findsNothing);
+  });
+
+  testWidgets('photo links must start with https', (tester) async {
+    await openNewJournal(tester);
+    await goToStepThree(tester);
+
+    // The second field is the photo link, under the observation.
+    await tester.enterText(
+      find.byType(TextField).last,
+      'http://example.com/a.jpg',
+    );
+    await tapButton(tester, 'Add link');
+
+    expect(
+      find.text('Please use a link that starts with https://.'),
+      findsOneWidget,
+    );
   });
 }

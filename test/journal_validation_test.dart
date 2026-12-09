@@ -55,12 +55,16 @@ void main() {
     expect(check(photoCount: 6)['photo_urls'], 'You can add up to 5 photos.');
   });
 
-  test('photo links work like the website', () {
+  test('photo links must be https', () {
     expect(photoLinkError('https://example.com/a.jpg'), isNull);
     // No scheme: https:// is added, like Django does.
     expect(photoLinkError('example.com/a.jpg'), isNull);
     expect(photoLink(' example.com/a.jpg '), 'https://example.com/a.jpg');
-    expect(photoLink('http://example.com/a.jpg'), 'http://example.com/a.jpg');
+    expect(
+      photoLinkError('http://example.com/a.jpg'),
+      'Please use a link that starts with https://.',
+    );
+    expect(photoLinkError('ftp://example.com/a.jpg'), isNotNull);
     expect(photoLinkError(''), 'Please paste an image link.');
     expect(photoLinkError('not a link'), 'Please paste a valid image link.');
     expect(photoLinkError('mailto://example.com'), isNotNull);
