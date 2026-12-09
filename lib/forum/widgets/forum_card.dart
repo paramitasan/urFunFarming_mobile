@@ -208,8 +208,7 @@ class ForumCard extends StatelessWidget {
           const PopupMenuItem(
               value: _PostAction.delete,
               child:
-                  Text('Delete', style: TextStyle(color: ForumColors.danger))
-          ),
+                  Text('Delete', style: TextStyle(color: ForumColors.danger))),
         ],
       );
 }

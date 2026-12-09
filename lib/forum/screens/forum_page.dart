@@ -587,12 +587,15 @@ class _FilterSheetState extends State<_FilterSheet> {
           ]),
           const _SheetLabel('Topic'),
           _Option(
-              'All topics', _topic.isEmpty, () => setState(() => _topic = ''), count: widget.allTopicsCount,),
+            'All topics',
+            _topic.isEmpty,
+            () => setState(() => _topic = ''),
+            count: widget.allTopicsCount,
+          ),
           for (final t in widget.topics)
             _Option(t.label, _topic == t.value,
                 () => setState(() => _topic = t.value),
-                count: widget.topicCounts[t.value]
-            ),
+                count: widget.topicCounts[t.value]),
           const Divider(height: 28),
           const _SheetLabel('Show'),
           for (final entry in shows.entries)
@@ -662,7 +665,8 @@ class _Option extends StatelessWidget {
                 color: selected ? ForumColors.ink : ForumColors.muted),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(label, style: const TextStyle(color: ForumColors.ink)),
+              child:
+                  Text(label, style: const TextStyle(color: ForumColors.ink)),
             ),
             if (count != null)
               Text(

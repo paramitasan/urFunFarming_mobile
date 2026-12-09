@@ -71,8 +71,9 @@ class _ForumFormScreenState extends State<ForumFormScreen> {
   }
 
   void _clearError(String field) {
-    if (_errors.containsKey(field))
+    if (_errors.containsKey(field)) {
       setState(() => _errors = {..._errors}..remove(field));
+    }
   }
 
   Future<void> _pickImage() async {
