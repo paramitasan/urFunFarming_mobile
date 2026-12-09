@@ -293,12 +293,11 @@ void main() {
       );
       await expectLater(
         forbiddenApi.deleteForum(1),
-        throwsA(
-            isA<MarketFailure>().having((e) => e.message, 'msg', 'Not allowed')),
+        throwsA(isA<MarketFailure>()
+            .having((e) => e.message, 'msg', 'Not allowed')),
       );
 
-      final badJsonApi =
-          _buildApi((_) async => http.Response('not-json', 200));
+      final badJsonApi = _buildApi((_) async => http.Response('not-json', 200));
       await expectLater(badJsonApi.topics(), throwsA(isA<MarketFailure>()));
 
       final timeoutApi = _buildApi((_) => throw TimeoutException('slow'));

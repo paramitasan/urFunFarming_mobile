@@ -16,7 +16,11 @@ const visitorJson = {
   'reply_count': 2,
 };
 
-const authorJson = {'username': 'alice', 'display_name': 'Alice Green', 'initials': 'AG'};
+const authorJson = {
+  'username': 'alice',
+  'display_name': 'Alice Green',
+  'initials': 'AG'
+};
 
 final memberJson = {
   ...visitorJson,
@@ -48,14 +52,19 @@ void main() {
     });
 
     test('copyWith changes only what it is given', () {
-      final forum = Forum.fromJson(memberJson).copyWith(voteCount: 4, userVoted: false);
-      expect((forum.voteCount, forum.hasVoted, forum.title), (4, false, 'Yellow basil'));
+      final forum =
+          Forum.fromJson(memberJson).copyWith(voteCount: 4, userVoted: false);
+      expect((forum.voteCount, forum.hasVoted, forum.title),
+          (4, false, 'Yellow basil'));
     });
   });
 
   test('PagedForums knows if there is a next page', () {
     final page = PagedForums.fromJson({
-      'count': 11, 'page': 1, 'num_pages': 2, 'results': [visitorJson],
+      'count': 11,
+      'page': 1,
+      'num_pages': 2,
+      'results': [visitorJson],
     });
     expect(page.hasNext, isTrue);
     expect(page.results.single.id, 1);
@@ -67,10 +76,14 @@ void main() {
       'updated_at': '2026-12-06T09:45:00+07:00',
       'replies': [
         {
-          'id': 5, 'body': 'Water less', 'author': authorJson,
+          'id': 5,
+          'body': 'Water less',
+          'author': authorJson,
           'created_at': '2026-12-06T10:00:00+07:00',
           'updated_at': '2026-12-06T10:00:00+07:00',
-          'is_edited': false, 'vote_count': 1, 'user_voted': false,
+          'is_edited': false,
+          'vote_count': 1,
+          'user_voted': false,
         },
       ],
     });
@@ -82,16 +95,26 @@ void main() {
   group('form messages match the website', () {
     test('post form', () {
       expect(ForumFormData.validateTitle('  '), 'Title can’t be empty');
-      expect(ForumFormData.validateDescription(''), 'Description can’t be empty');
+      expect(
+          ForumFormData.validateDescription(''), 'Description can’t be empty');
       expect(ForumFormData.validateTopic(null), 'Select a topic');
       expect(ForumFormData.validateTitle('ok'), isNull);
       expect(ForumFormData.validateTitle('x' * 301), isNotNull);
-      expect(ForumFormData(title: 'a', description: 'b', topic: 'other').validate(), isEmpty);
+      expect(
+          ForumFormData(title: 'a', description: 'b', topic: 'other')
+              .validate(),
+          isEmpty);
     });
 
     test('toFields trims and only sends remove_image when it applies', () {
-      final form = ForumFormData(title: ' a ', description: ' b ', topic: 'other', removeImage: true);
-      expect(form.toFields(), {'title': 'a', 'description': 'b', 'topic': 'other', 'remove_image': 'true'});
+      final form = ForumFormData(
+          title: ' a ', description: ' b ', topic: 'other', removeImage: true);
+      expect(form.toFields(), {
+        'title': 'a',
+        'description': 'b',
+        'topic': 'other',
+        'remove_image': 'true'
+      });
     });
 
     test('reply form', () {
