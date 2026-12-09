@@ -365,6 +365,18 @@ class JournalTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Figma: one line is 15 Regular; the note uses a taller line (1.6).
+    final lineHeight = multiline ? 1.6 : 1.5;
+    // On Chrome and desktop Flutter makes fields 8 px shorter (compact
+    // density). The standard one keeps Figma's 48 and 44 px everywhere,
+    // so the field matches the buttons next to it.
+    return Theme(
+      data: Theme.of(context).copyWith(visualDensity: VisualDensity.standard),
+      child: _field(lineHeight),
+    );
+  }
+
+  Widget _field(double lineHeight) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
           borderRadius: _radius,
@@ -372,8 +384,6 @@ class JournalTextField extends StatelessWidget {
         );
     final normal = border(hasError ? AppColors.danger : AppColors.field);
     final suffix = this.suffix;
-    // Figma: one line is 15 Regular; the note uses a taller line (1.6).
-    final lineHeight = multiline ? 1.6 : 1.5;
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: multiline ? 140 : 0),
       child: TextField(

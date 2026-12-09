@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -345,6 +345,32 @@ void main() {
     // In between: fine.
     await pickDay('20');
     expect(find.text('Tue, 20 Oct 2026'), findsOneWidget);
+  });
+
+  testWidgets('on Chrome and desktop the link field is as tall as Add link',
+      (tester) async {
+    // Desktop gives fields a compact density, 8 px shorter.
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await openForm(tester, (_) async => reply({}));
+      // A laptop-wide window, so the test font's hint fits on one line.
+      tester.view.physicalSize = const Size(900, 844);
+      await tester.pumpAndSettle();
+      await scrollToBottom(tester);
+
+      final field = tester.getSize(
+        find.widgetWithText(TextField, 'Paste image link'),
+      );
+      final button = tester.getSize(
+        find
+            .ancestor(of: find.text('Add link'), matching: find.byType(InkWell))
+            .first,
+      );
+      expect(field.height, 44);
+      expect(button.height, 44);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('delete from the edit form asks first, then goes back',
