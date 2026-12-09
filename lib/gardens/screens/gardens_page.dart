@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/auth/login_sheet.dart';
+import 'package:urfunfarming_mobile/gardens/gardens_navigation.dart';
 import 'package:urfunfarming_mobile/gardens/models/garden.dart';
 import 'package:urfunfarming_mobile/gardens/models/garden_results.dart';
 import 'package:urfunfarming_mobile/gardens/services/gardens_api.dart';
@@ -47,15 +48,28 @@ class GardensPage extends StatelessWidget {
       );
     }
 
+    final resolvedApi = injectedApi ?? GardensApi(gate!.api);
+    final mayCreate = canCreate ?? session?.grower ?? false;
+    final onSessionChange = injectedApi == null ? gate?.onSessionChange : null;
+    final navigation = GardensNavigation(
+      api: resolvedApi,
+      canCreate: mayCreate,
+      market: injectedApi == null ? gate?.api : null,
+      onSessionCheck: onSessionChange,
+    );
     return _GardensList(
       key: ObjectKey(injectedApi ?? session),
-      api: injectedApi ?? GardensApi(gate!.api),
-      canCreate: canCreate ?? session?.grower ?? false,
-      onSessionChange: injectedApi == null ? gate?.onSessionChange : null,
-      onCreateGarden: onCreateGarden,
-      onOpenGarden: onOpenGarden,
-      onEditGarden: onEditGarden,
-      onDeleteGarden: onDeleteGarden,
+      api: resolvedApi,
+      canCreate: mayCreate,
+      onSessionChange: onSessionChange,
+      onOpenExplore: () => navigation.openExplore(context),
+      onCreateGarden: onCreateGarden ?? () => navigation.editGarden(context),
+      onOpenGarden: onOpenGarden ??
+          (garden) => navigation.openGarden(context, garden, ownerView: true),
+      onEditGarden:
+          onEditGarden ?? (garden) => navigation.editGarden(context, garden),
+      onDeleteGarden: onDeleteGarden ??
+          (garden) => navigation.deleteGarden(context, garden),
     );
   }
 }
@@ -66,19 +80,21 @@ class _GardensList extends StatefulWidget {
     required this.api,
     required this.canCreate,
     this.onSessionChange,
-    this.onCreateGarden,
-    this.onOpenGarden,
-    this.onEditGarden,
-    this.onDeleteGarden,
+    required this.onOpenExplore,
+    required this.onCreateGarden,
+    required this.onOpenGarden,
+    required this.onEditGarden,
+    required this.onDeleteGarden,
   });
 
   final GardensApi api;
   final bool canCreate;
   final VoidCallback? onSessionChange;
-  final Future<bool> Function()? onCreateGarden;
-  final Future<bool> Function(Garden garden)? onOpenGarden;
-  final Future<bool> Function(Garden garden)? onEditGarden;
-  final Future<bool> Function(Garden garden)? onDeleteGarden;
+  final VoidCallback onOpenExplore;
+  final Future<bool> Function() onCreateGarden;
+  final Future<bool> Function(Garden garden) onOpenGarden;
+  final Future<bool> Function(Garden garden) onEditGarden;
+  final Future<bool> Function(Garden garden) onDeleteGarden;
 
   @override
   State<_GardensList> createState() => _GardensListState();
@@ -157,11 +173,11 @@ class _GardensListState extends State<_GardensList> {
     if (await action() && mounted) _reload();
   }
 
-  VoidCallback? _gardenAction(
-    Future<bool> Function(Garden garden)? action,
+  VoidCallback _gardenAction(
+    Future<bool> Function(Garden garden) action,
     Garden garden,
   ) {
-    return action == null ? null : () => _runAction(() => action(garden));
+    return () => _runAction(() => action(garden));
   }
 
   @override
@@ -198,10 +214,22 @@ class _GardensListState extends State<_GardensList> {
                       Semantics(
                           header: true,
                           child: const Text('My gardens', style: AppText.h1)),
-                      if (create != null)
-                        AppButton(
-                            label: 'Add garden',
-                            onPressed: () => _runAction(create)),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (create != null)
+                            AppButton(
+                              label: 'Add garden',
+                              onPressed: () => _runAction(create),
+                            ),
+                          AppButton(
+                            label: 'Explore gardens',
+                            onPressed: widget.onOpenExplore,
+                            style: AppButtonStyle.outline,
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -345,7 +373,7 @@ class _GardensListState extends State<_GardensList> {
             key: ValueKey(garden.id),
             garden: garden,
             ownerView: true,
-            onOpen: _gardenAction(widget.onOpenGarden, garden) ?? () {},
+            onOpen: _gardenAction(widget.onOpenGarden, garden),
             onEdit: _gardenAction(widget.onEditGarden, garden),
             onDelete: _gardenAction(widget.onDeleteGarden, garden),
           ),

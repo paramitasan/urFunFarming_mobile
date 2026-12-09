@@ -16,9 +16,11 @@ import 'package:urfunfarming_mobile/widgets/empty_state.dart';
 
 /// Browses public gardens with or without an app session.
 class ExploreGardensPage extends StatelessWidget {
-  const ExploreGardensPage({super.key, this.api, this.onOpenGarden});
+  const ExploreGardensPage(
+      {super.key, this.api, this.onOpenGarden, this.onSessionCheck});
 
   final GardensApi? api;
+  final VoidCallback? onSessionCheck;
   final ValueChanged<Garden>? onOpenGarden;
 
   @override
@@ -36,7 +38,8 @@ class ExploreGardensPage extends StatelessWidget {
     return _ExploreGardensList(
       key: ObjectKey(injectedApi ?? market?.session ?? market),
       api: injectedApi ?? GardensApi(market!),
-      onSessionCheck: injectedApi == null ? gate?.onSessionChange : null,
+      onSessionCheck: onSessionCheck ??
+          (injectedApi == null ? gate?.onSessionChange : null),
       onOpenGarden: onOpenGarden,
     );
   }
