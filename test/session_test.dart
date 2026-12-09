@@ -107,6 +107,7 @@ class FakeServer {
               'count': listings,
               'page': 1,
               'pages': 1,
+              'num_pages': 1,
               'results': [for (var i = 1; i <= listings; i++) harvest(i)],
             });
         }
@@ -303,7 +304,7 @@ void main() {
         of: find.byType(MainNavBar), matching: find.text('Home')));
     await tester.pumpAndSettle();
     expect(find.textContaining('· Grower and buyer'), findsOneWidget);
-    expect(server.paths.where((p) => p == '/api/auth/me/'), hasLength(2));
+    expect(server.paths.where((p) => p == '/api/auth/me/'), hasLength(3));
   });
 
   testWidgets('Log out tells the server and returns to visitor on Home',
