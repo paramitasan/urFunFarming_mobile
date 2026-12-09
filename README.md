@@ -14,7 +14,7 @@ Faculty of Computer Science, Universitas Indonesia, Odd Semester 2026/2027
 | Resource | Link |
 | --- | --- |
 | Repository | https://github.com/paramitasan/urFunFarming_mobile/ |
-| Website repository | https://github.com/paramitasan/urFunFarming |
+| Django website repository (backend and API) | https://github.com/paramitasan/urFunFarming |
 | Deployed app (PWS) | https://paramita-santoso-urfunfarming.pws.cs.ui.ac.id/ |
 | External API | [BMKG public weather forecast API](https://data.bmkg.go.id/prakiraan-cuaca/) |
 | Figma design | https://www.figma.com/design/rDovEM0bwhNE0xkgKZhwV4/Farmerzz?node-id=832-265 |
@@ -191,7 +191,7 @@ Forum feed, editing a post, and deleting a post.
 
 ## Web Service & Data Integration (Flutter ↔ PWS Django REST Framework)
 
-`urfunfarming_mobile` communicates with the **urFunFarming** web application deployed on **PWS (Pacil Web Service)** through a RESTful JSON API built with **Django REST Framework (DRF)**. Both the web and mobile clients share the same backend database, so user accounts, gardens, plant journals, care tasks, marketplace listings and forum threads stay in sync. The full API guide is `docs/API_AUTH.md` in the website repo.
+`urfunfarming_mobile` communicates with the **urFunFarming** web application deployed on **PWS (Pacil Web Service)** through a RESTful JSON API built with **Django REST Framework (DRF)**. Both the web and mobile clients share the same backend database, so user accounts, gardens, plant journals, care tasks, marketplace listings and forum threads stay in sync. The Django code and the API live in the [website repo](https://github.com/paramitasan/urFunFarming), and the full API guide is [`docs/API_AUTH.md`](https://github.com/paramitasan/urFunFarming/blob/main/docs/API_AUTH.md).
 
 
 ### Architecture & Request Flow
@@ -274,6 +274,18 @@ The app uses the PWS site by default (set in `lib/config.dart`). To use another 
 flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
 
+To run the Django backend on your own machine, clone the [website repo](https://github.com/paramitasan/urFunFarming) and start it:
+
+```bash
+git clone https://github.com/paramitasan/urFunFarming.git
+cd urFunFarming
+python -m venv env
+env\Scripts\activate   # on Mac or Linux: source env/bin/activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+```
+
 On the Android emulator use `http://10.0.2.2:8000` (that's how the emulator reaches your computer).
 
 **To test it like a phone in Chrome:** press `Ctrl + Shift + I`, then `Ctrl + Shift + M` and pick a phone.
@@ -349,22 +361,51 @@ The app shell, theme and login are already set up, so a module only needs its ow
 - **Font:** [Poppins](https://fonts.google.com/specimen/Poppins), SIL Open Font License (`assets/fonts/OFL.txt`).
 - **Icons:** drawn in our Figma file and exported as SVG.
 - **Weather data:** [BMKG public weather forecast API](https://data.bmkg.go.id/prakiraan-cuaca/).
-- **Photos:** our own photos and free photos from Unsplash and Pexels, listed in the website repo's `docs/credits.md`.
+- **Photos:** our own photos and free photos from Unsplash and Pexels, listed in the [website repo's `docs/credits.md`](https://github.com/paramitasan/urFunFarming/blob/main/docs/credits.md).
 - **Packages:** Flutter, `http`, `flutter_svg`, `provider` and `image_picker`, each under its own open source license.
 
 
 
 ## AI Assistance
 
-Google Gemini assisted with drafting README.md. Claude assisted with the app skeleton and with editing README.md.
+### 1. Landing Page, Authentication and User Profiles (Idris)
 
-<!-- Each member adds their own part below. -->
+<!-- Idris adds their disclosure here. -->
 
-| Module | Member | How AI was used |
-| --- | --- | --- |
-| 1. Landing Page, Authentication and User Profiles | Idris | |
-| 2. Gardens and Plantings | Azkal | |
-| 3. Plant Progress Journal | Ranu | |
-| 4. Harvest Marketplace | Marcel | |
-| 5. Care Planning and Weather | Tahir | |
-| 6. Community Q&A Forum | Paramita | |
+### 2. Gardens and Plantings (Azkal)
+
+<!-- Azkal adds their disclosure here. -->
+
+### 3. Plant Progress Journal (Ranu)
+
+<!-- Ranu adds their disclosure here. -->
+
+### 4. Harvest Marketplace (Marcel)
+
+<!-- Marcel adds their disclosure here. -->
+
+### 5. Care Planning and Weather (Tahir)
+
+<!-- Tahir adds their disclosure here. -->
+
+### 6. Community Q&A Forum (Paramita)
+
+**Tools and purpose**
+
+- **Claude Sonnet 5.5**, used for: generating the Django REST API for the forum feature (post and reply create, edit, and delete, upvotes, mark answered, and the topics endpoint) along with its automated tests; generating the Flutter/Dart forum code (models, form validation, API service, screens, and widgets) based on the Figma design.
+- **Gemini Hydrogen 4**, used for: debugging failing Flutter widget test cases, resolving analyzer lint issues, and writing additional test scenarios to improve forum coverage.
+- All code was reviewed, run, and integrated by me. AI output was treated as a draft, not as finished work.
+
+**Prompt strategy**
+
+- **Uploaded existing code as context:** Shared relevant backend and mobile files beforehand so generated code aligned with the project's existing architecture and conventions.
+- **Gave the design as images:** Uploaded the Figma screens (forum list, form, and detail views) so the Dart UI could follow the Figma design accurately.
+- **Stated rules and conventions explicitly:** Defined role-based behavior and constraints upfront (for example, visitors see titles only, while posting, replying, and upvoting require login, and only authors can edit or delete their own posts and replies).
+- **Worked in small, targeted steps:** Each request focused on a single goal, split into parts that could be committed separately (forum CRUD and upvote, then reply CRUD and upvote, then models, service, screens, and tests), specifying which file to edit and where.
+- **Asked Claude to flag missing context:** Prompted it to list any files it still needed to inspect before proceeding to the next step.
+
+**Limitations and manual fixes**
+
+- Neither AI tool could execute the code directly in our environment. Everything was run and verified manually against the Django server and inside the Flutter app using a manual checklist (visitor view, search, filters, paging, forms, replies, delete confirmations, and session expiry).
+- Claude could not see certain existing files (such as `market_api.dart`, `theme.dart`, `main.dart`, and the app shell), so initial drafts relied on assumptions about shared API helpers, navigation, and styling.
+- **Manual fixes and changes:** Adjusted colors and styles so the UI matched `theme.dart`, fixed Dart linter warnings (such as enclosing single-line `if` statements in curly braces), and refined widget test assertions and mock responses so the test suite ran cleanly without hanging or failing.
