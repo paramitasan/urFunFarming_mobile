@@ -146,6 +146,62 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a private journal shows the private notice', (tester) async {
+    final semantics = tester.ensureSemantics();
+    // The server still sends the plant, but no entries.
+    await openViewer(
+      tester,
+      (_) => reply({...detailJson(), 'is_public': false}),
+      session: const MarketSession('rina', 'Rina Putri', false),
+    );
+
+    expect(find.text('This journal is private'), findsOneWidget);
+    expect(
+      find.text("Idris keeps the journal for Cherry Tomato private, so its "
+          "entries can't be shown. You can still see the other plants in "
+          "Idris's garden."),
+      findsOneWidget,
+    );
+    expect(find.text('Grown by Idris · Started 12 Sep 2026'), findsOneWidget);
+    // Figma: no Timeline heading and no "No entries yet".
+    expect(find.text('Timeline'), findsNothing);
+    expect(find.text('No entries yet'), findsNothing);
+    expectReadOnly();
+
+    await tester.tap(find.text("View Idris's garden"));
+    await tester.pump();
+    expect(find.text('Garden pages are coming soon.'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('no access (403) shows the message without Try again',
+      (tester) async {
+    await openViewer(
+      tester,
+      (_) => reply({'detail': "You don't have access to this plant."}, 403),
+    );
+
+    expect(find.text("Couldn't load this journal"), findsOneWidget);
+    expect(find.text("You don't have access to this plant."), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+  });
+
+  testWidgets('other errors keep Try again', (tester) async {
+    var down = true;
+    await openViewer(
+      tester,
+      (_) => down
+          ? reply({'detail': 'Server error.'}, 500)
+          : reply(detailJson(entries: [entryJson])),
+    );
+    expect(find.text('Try again'), findsOneWidget);
+
+    down = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('First 6 fruits set on the lower truss.'), findsOneWidget);
+  });
+
   testWidgets('even the owner gets no tools in the viewer page',
       (tester) async {
     final semantics = tester.ensureSemantics();

@@ -172,6 +172,10 @@ class JournalProvider extends ChangeNotifier {
   String detailError = '';
   PlantDetail? detail;
 
+  /// The last load was a 403: no access to this plant (its garden is
+  /// private). Trying again won't change that.
+  bool detailNoAccess = false;
+
   // Same idea as _listAsked, for the timeline.
   int _detailAsked = 0;
 
@@ -190,6 +194,7 @@ class JournalProvider extends ChangeNotifier {
     } on MarketFailure catch (e) {
       if (asked != _detailAsked) return;
       detailError = e.message;
+      detailNoAccess = e.status == 403;
       detailStatus = LoadStatus.error;
     }
     notifyListeners();

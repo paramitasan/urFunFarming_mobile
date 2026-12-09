@@ -35,7 +35,7 @@ void main() {
     final api = MarketApi(
       Uri.parse('https://example.test'),
       MockClient((request) async {
-        if (down) return reply({'detail': 'This journal is private.'}, 403);
+        if (down) return reply({'detail': 'Something went wrong.'}, 500);
         return reply({
           'id': 7,
           'display_name': 'Cherry Tomato',
@@ -65,7 +65,7 @@ void main() {
 
     // Figma: the server's message, Try again, and no menu, sort or +.
     expect(find.text("Couldn't load this journal"), findsOneWidget);
-    expect(find.text('This journal is private.'), findsOneWidget);
+    expect(find.text('Something went wrong.'), findsOneWidget);
     expect(find.text('Newest first'), findsNothing);
     expect(find.bySemanticsLabel('Journal menu'), findsNothing);
     expect(find.byType(AddButton), findsNothing);

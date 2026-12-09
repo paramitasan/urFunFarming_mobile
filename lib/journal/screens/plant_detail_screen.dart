@@ -61,6 +61,11 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
   bool _canEdit(PlantDetail? detail) =>
       !widget.readOnly && detail != null && detail.isOwner;
 
+  // Someone else's private journal: the server sends the plant but no
+  // entries.
+  bool _isPrivate(PlantDetail? detail) =>
+      detail != null && !detail.isOwner && !detail.plant.isPublic;
+
   @override
   Widget build(BuildContext context) {
     final journal = context.watch<JournalProvider>();
@@ -128,14 +133,17 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
                 : null,
           ),
           const SizedBox(height: 16),
-          TimelineHeading(
-            oldestFirst: _oldestFirst,
-            // Hidden once we know there is nothing to sort.
-            onToggle: failed || (detail != null && detail.entries.isEmpty)
-                ? null
-                : () => setState(() => _oldestFirst = !_oldestFirst),
-          ),
-          const SizedBox(height: 16),
+          // Figma: a private journal shows only the notice, no Timeline.
+          if (!_isPrivate(detail)) ...[
+            TimelineHeading(
+              oldestFirst: _oldestFirst,
+              // Hidden once we know there is nothing to sort.
+              onToggle: failed || (detail != null && detail.entries.isEmpty)
+                  ? null
+                  : () => setState(() => _oldestFirst = !_oldestFirst),
+            ),
+            const SizedBox(height: 16),
+          ],
           ..._body(journal, detail),
         ],
       ),
@@ -221,7 +229,8 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
           iconColor: AppColors.danger,
           title: "Couldn't load this journal",
           message: journal.detailError,
-          buttonLabel: 'Try again',
+          // A 403 (no access) stays the same, so no Try again for it.
+          buttonLabel: journal.detailNoAccess ? null : 'Try again',
           onPressed: _load,
         ),
       ];
@@ -232,6 +241,24 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
           const TimelineEntrySkeleton(),
           const SizedBox(height: 12),
         ],
+      ];
+    }
+    if (_isPrivate(detail)) {
+      // Figma: Buyer · Plant detail · private journal.
+      final grower = detail.growerName;
+      return [
+        JournalEmptyCard(
+          icon: 'assets/icons/journal_private_lock.svg',
+          iconSize: 30,
+          iconColor: const Color(0xFF3F9F74),
+          title: 'This journal is private',
+          message: '$grower keeps the journal for ${detail.plant.name} '
+              "private, so its entries can't be shown. You can still see the "
+              "other plants in $grower's garden.",
+          buttonLabel: "View $grower's garden",
+          // The gardens module has no page to open yet.
+          onPressed: () => _say('Garden pages are coming soon.'),
+        ),
       ];
     }
     if (detail.entries.isEmpty && !_canEdit(detail)) {
