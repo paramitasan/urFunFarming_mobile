@@ -131,9 +131,19 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
       case JournalMenuChoice.visibility:
         await _setVisibility(plant.id, !plant.isPublic);
       case JournalMenuChoice.delete:
-        // Needs the delete journal endpoint, built in a later piece.
-        _say('Delete journal is coming soon.');
+        await _deleteJournal(plant);
     }
+  }
+
+  // After deleting, the journal is gone, so back to the list, where the
+  // plant is no longer shown.
+  Future<void> _deleteJournal(JournalPlant plant) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final message = await showDeleteJournalSheet(context, plant);
+    if (message == null) return;
+    navigator.pop();
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _newEntry(PlantDetail detail) {

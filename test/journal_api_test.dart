@@ -136,4 +136,22 @@ void main() {
     expect(sent.single.method, 'DELETE');
     expect(sent.single.url.path, '/api/journal/entries/3/');
   });
+
+  test('deleting a journal returns the server message', () async {
+    final sent = <http.Request>[];
+    final api = fakeApi(
+      sent,
+      (_) => reply({
+        'message': 'Entries deleted',
+        'detail': "Bok choy's entries were removed. The plant stays in My "
+            'gardens.',
+      }),
+    );
+
+    final message = await api.deleteJournal(7);
+
+    expect(sent.single.method, 'DELETE');
+    expect(sent.single.url.path, '/api/journal/plants/7/entries/');
+    expect(message, startsWith("Bok choy's entries were removed."));
+  });
 }

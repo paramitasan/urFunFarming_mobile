@@ -55,6 +55,26 @@ Future<bool> showDeleteEntrySheet(BuildContext context, JournalEntry entry) {
   );
 }
 
+/// Figma: Delete journal. Asks before removing every entry of [plant].
+/// Returns the server's message once it is deleted, or null when the
+/// sheet was closed without deleting.
+Future<String?> showDeleteJournalSheet(
+  BuildContext context,
+  JournalPlant plant,
+) async {
+  final journal = context.read<JournalProvider>();
+  String? message;
+  await showDeleteSheet(
+    context,
+    title: 'Delete this plant journal?',
+    message: 'Every entry and photo in this journal will be removed. The '
+        "plant itself stays in My gardens. This can't be undone.",
+    buttonLabel: 'Delete journal',
+    onDelete: () async => message = await journal.deleteJournal(plant.id),
+  );
+  return message;
+}
+
 /// Figma: Mobile / Delete sheet. A red trash, the question, what will be
 /// removed, a red delete button and Cancel.
 class DeleteSheet extends StatefulWidget {

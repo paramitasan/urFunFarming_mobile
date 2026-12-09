@@ -84,4 +84,83 @@ void main() {
     expect(find.text('Garden pages are coming soon.'), findsOneWidget);
     semantics.dispose();
   });
+
+  testWidgets('Delete journal asks first, then goes back to the list',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    final deletes = <http.Request>[];
+    final api = MarketApi(
+      Uri.parse('https://example.test'),
+      MockClient((request) async {
+        if (request.method == 'DELETE') {
+          deletes.add(request);
+          return reply({
+            'message': 'Entries deleted',
+            'detail': "Cherry Tomato's entries were removed. The plant "
+                'stays in My gardens.',
+          });
+        }
+        if (request.url.path == '/api/journal/') {
+          return reply({'count': 0, 'page': 1, 'num_pages': 1, 'results': []});
+        }
+        return reply({
+          'id': 7,
+          'display_name': 'Cherry Tomato',
+          'garden_name': 'Tebet Rooftop Garden',
+          'planting_date': '2026-09-01',
+          'is_public': true,
+          'day_number': 90,
+          'grower_name': 'Mia',
+          'is_owner': true,
+          'entries': [],
+        });
+      }),
+      session: const MarketSession('abc', 'Mia', true),
+    );
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => JournalProvider(JournalApi(api)),
+        child: MaterialApp(
+          home: Scaffold(
+            // Like the Journal tab: the plant opened from the list.
+            body: Navigator(
+              onGenerateInitialRoutes: (_, __) => [
+                MaterialPageRoute<void>(
+                  builder: (_) => const Center(child: Text('The list')),
+                ),
+                MaterialPageRoute<void>(
+                  builder: (_) => PlantDetailScreen(plant: plant),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Journal menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete journal'));
+    await tester.pumpAndSettle();
+
+    // Figma: the sheet says the plant stays, and nothing is sent yet.
+    expect(find.text('Delete this plant journal?'), findsOneWidget);
+    expect(deletes, isEmpty);
+
+    await tester.tap(find.text('Delete journal').last);
+    await tester.pumpAndSettle();
+
+    expect(deletes.single.url.path, '/api/journal/plants/7/entries/');
+    expect(find.text('The list'), findsOneWidget);
+    expect(
+      find.text("Cherry Tomato's entries were removed. The plant stays in "
+          'My gardens.'),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
 }

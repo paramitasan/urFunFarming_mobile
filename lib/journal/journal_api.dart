@@ -114,6 +114,16 @@ class JournalApi {
     if (response.statusCode != 204) _json(response);
   }
 
+  /// Deletes a whole journal: every entry of the plant and their photos.
+  /// The plant itself stays in My gardens. Returns the server's message
+  /// for the SnackBar.
+  Future<String> deleteJournal(int plantId) async {
+    final response =
+        await _authed('DELETE', '/api/journal/plants/$plantId/entries/');
+    final body = _json(response);
+    return body['detail'] as String? ?? 'The journal was deleted.';
+  }
+
   // The fields new and edited entries share, in the API's format.
   Json _entryBody(DateTime date, String time, double heightCm, Stage stage,
           Health health, String observation) =>

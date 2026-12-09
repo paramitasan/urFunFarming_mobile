@@ -263,6 +263,16 @@ class JournalProvider extends ChangeNotifier {
     await _reloadAfterChange(entry.planting);
   }
 
+  /// Deletes a plant's whole journal and returns the server's message.
+  /// The plant drops out of the list, so the list loads again.
+  Future<String> deleteJournal(int plantId) async {
+    final message = await api.deleteJournal(plantId);
+    // Opening this plant again must not show the old entries first.
+    if (detail?.plant.id == plantId) detail = null;
+    loadList();
+    return message;
+  }
+
   // After a change: get the plant again without the loading cards, so the
   // timeline does not flash, and reload the list, which shows the latest
   // entry and Public / Private too.
