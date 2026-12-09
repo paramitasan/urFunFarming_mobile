@@ -210,12 +210,12 @@ Forum feed, editing a post, and deleting a post.
 
 | Module | Endpoint |
 | --- | --- |
-| Auth & Profiles | POST /api/auth/register/, POST /api/auth/login/, POST /api/auth/logout/, GET /api/auth/me/, GET/POST /api/auth/profile/, GET /api/auth/locations/, POST /api/auth/password/, POST /api/auth/delete/ |
-| Gardens & Plantings | /api/gardens/ |
-| Plant Progress Journal | GET /api/journal/, GET /api/journal/my-plants/, GET /api/journal/plants/<id>/, POST /api/journal/plants/<id>/visibility/, DELETE /api/journal/plants/<id>/entries/, POST /api/journal/entries/, GET/PUT/DELETE /api/journal/entries/<id>/ |
-| Harvest Marketplace | GET/POST /api/marketplace/listings/, GET/PATCH/PUT/DELETE /api/marketplace/listings/<id>/, GET /api/marketplace/mine/, GET /api/marketplace/listings/<id>/pickup-weather/ |
-| Care Planning & Weather | GET/POST /api/care/tasks/, GET/PUT/DELETE /api/care/tasks/<id>/, POST /api/care/tasks/<id>/status/, GET /api/care/my-plantings/, GET/PUT /api/care/settings/, GET /api/care/weather/ |
-| Community Q&A Forum | GET/POST /api/forum/, GET/PUT/PATCH/DELETE /api/forum/<id>/, POST /api/forum/<id>/vote/, POST /api/forum/<id>/answered/, POST /api/forum/<id>/replies/, PUT/DELETE /api/forum/replies/<id>/, POST /api/forum/replies/<id>/vote/, GET /api/forum/topics/ |
+| Auth & Profiles | `POST /api/auth/register/`, `POST /api/auth/login/`, `POST /api/auth/logout/`, `GET /api/auth/me/`, `GET/POST /api/auth/profile/`, `GET /api/auth/locations/`, `POST /api/auth/password/`, `POST /api/auth/delete/` |
+| Gardens & Plantings | `POST /gardens/api/`, `GET /gardens/api/mine/`, `GET /gardens/api/explore/`, `GET /gardens/api/explore/<id>/`, `GET/PUT/DELETE /gardens/api/<id>/`, `GET/POST /gardens/api/<id>/plantings/`, `GET/PUT/DELETE /gardens/api/<id>/plantings/<id>/` |
+| Plant Progress Journal | `GET /api/journal/`, `GET /api/journal/my-plants/`, `GET /api/journal/plants/<id>/`, `POST /api/journal/plants/<id>/visibility/`, `DELETE /api/journal/plants/<id>/entries/`, `POST /api/journal/entries/`, `GET/PUT/DELETE /api/journal/entries/<id>/` |
+| Harvest Marketplace | `GET/POST /api/marketplace/listings/`, `GET/PATCH/PUT/DELETE /api/marketplace/listings/<id>/`, `GET /api/marketplace/mine/`, `GET /api/marketplace/listings/<id>/pickup-weather/` |
+| Care Planning & Weather | `GET/POST /api/care/tasks/`, `GET/PUT/DELETE /api/care/tasks/<id>/`, `POST /api/care/tasks/<id>/status/`, `GET /api/care/my-plantings/`, `GET/PUT /api/care/settings/`, `GET /api/care/weather/` |
+| Community Q&A Forum | `GET/POST /api/forum/`, `GET/PUT/PATCH/DELETE /api/forum/<id>/`, `POST /api/forum/<id>/vote/`, `POST /api/forum/<id>/answered/`, `POST /api/forum/<id>/replies/`, `PUT/DELETE /api/forum/replies/<id>/`, `POST /api/forum/replies/<id>/vote/`, `GET /api/forum/topics/` |
 
 - **Lists** are paged: `{count, page, num_pages, results}`.
 - **Errors:** `400` with a message per field (the forms show it under that field), `401` without a valid token, `403` when the record isn't yours or your role can't do it, `404` when it doesn't exist.
@@ -370,7 +370,23 @@ The app shell, theme and login are already set up, so a module only needs its ow
 
 ### 1. Landing Page, Authentication and User Profiles (Idris)
 
-<!-- Idris adds their disclosure here. -->
+**Tools and purpose**
+
+- **Claude** as a reference and troubleshooting assistant. I primarily used it to look up concepts and configurations that were not covered in class, such as setting up CI pipelines, configuring CORS headers for `flutter run -d chrome`, resolving Android Gradle and JDK 17 compatibility issues, configuring local emulators, and checking specific Flutter 3.24.5 APIs. It also helped review my implementation plans. Inside VS Code, I used Claude Code as a secondary coding and auditing assistant: while I wrote most of the Flutter application and Django API code myself, I used it for boilerplate scaffolding, writing CI configurations and unit/widget test cases with mock HTTP clients, and running a pre-merge audit to catch edge cases (such as layout overlaps and state refresh bugs).
+
+**Workflow and prompt strategy**
+
+- I designed the architecture, UI/UX flows, and backend endpoints myself, including the double bottom navbar, visitor-first mode with a login sheet, time-of-day greetings, removing the cart flow to match the web marketplace, adjusting the grower tools bar, and adding a scroll fade behind the floating bars.
+- Work was split across two branches (feat/home-and-navigation and feat/auth-and-profile). Whenever I used Claude Code for scaffolding, CI setup, or test case generation, I constrained it to small, incremental steps and handled all Git staging, commit messages, branching, and merges manually.
+- Before merging, I ran an audit prompt to check for layout clipping, state-sync delays, and small-screen scaling issues, reviewing each finding before applying fixes.
+
+**Limitations and manual fixes**
+
+- **Environment and local setup:** Running the app locally initially failed due to a mismatch between Android Studio's bundled Java version and the project's Gradle version, which I resolved manually by configuring JDK 17. Web testing in Chrome also failed due to blocked requests until I configured `localhost` CORS headers on `/api/` endpoints in Django.
+
+- **UI and state edge cases:** During testing and auditing, several issues were identified and resolved with regression tests:
+  - Floating bottom bars initially clipped card edges with a hard cutoff (fixed by adding a scroll fade) and covered the "Post a harvest" button in the marketplace.
+  - Logging in from a listing or having a token expire did not immediately refresh the app bar and Home screen state until switching tabs.
 
 ### 2. Gardens and Plantings (Azkal)
 
@@ -378,7 +394,31 @@ The app shell, theme and login are already set up, so a module only needs its ow
 
 ### 3. Plant Progress Journal (Ranu)
 
-<!-- Ranu adds their disclosure here. -->
+**Tools and purpose**
+
+- **Claude (chat)**, used for: planning my module in small steps, writing the prompt for each step, checking Claude Code's plans, explaining things I didn't understand (for example Hero animations, Info.plist and why CI failed), and putting together this README with the screenshots from our Figma file.
+- **Claude Code (VS Code)**, used for: writing most of my code. On the Django side: the journal REST API (list with stage, health and sort filters, plant timeline, entry create, edit and delete, visibility, delete journal, photo uploads, the entry date rule) and its tests. On the Flutter side: the journal list, filters sheet, plant timeline, 3-step New journal, New and Edit entry forms, journal and entry menus, photo viewer, and their tests.
+- I reviewed, tested and committed everything myself. I ran all the git commands.
+
+**Prompt strategy**
+
+- **One small piece at a time:** each step was one feature and one commit, for example the API filters, then the list screen, then the filters sheet.
+- **Figma as the reference:** Claude Code compared its screens with the Figma frames using test screenshots, and showed me the pictures before I committed.
+- **Asked it to list what wasn't in Figma:** for example the private journal row and the "Saving..." state, so I could decide if I wanted them.
+- **Gave the team rules up front:** Flutter 3.24.5 support, the import comment our CI needs, the shared theme, and no changes to shared files without asking.
+- **Asked for explanations, not only code:** when I didn't understand a change, I asked what it meant before committing.
+
+**Limitations and manual fixes**
+
+- The photo link check in the app was looser than the website's. I asked why it wasn't the same as Django, and it was changed to work like Django's URLField.
+- It added image_picker ^1.2.4, which needs Flutter 3.41, so teammates on 3.24.5 couldn't run pub get. We lowered it to 1.1.2.
+- The first date rule blocked entries before the planting date. That doesn't fit a journal, so I changed it: any past date for the first entry, a new entry can't be before the plant's latest entry, and an edited entry stays between its neighbours.
+- Sometimes it misread what I meant (it showed the delete sheet when I asked about the edit buttons), so I had to say it again more clearly.
+- I tested the app myself in Chrome and against the Django server, including logging in, filters, forms, photos and deleting.
+
+**What I learned**
+
+How token auth and multipart uploads work in DRF, how provider keeps the journal state, why PWS needs SECURE_PROXY_SSL_HEADER so photo links use https, and why the app and Django should check the same rules.
 
 ### 4. Harvest Marketplace (Marcel)
 
