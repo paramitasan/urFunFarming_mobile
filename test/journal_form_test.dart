@@ -258,6 +258,33 @@ void main() {
     expect(find.byType(EntryFormScreen), findsNothing);
   });
 
+  testWidgets('tapping a photo tile opens it big, tapping outside closes it',
+      (tester) async {
+    await openForm(
+      tester,
+      (_) async => reply({}),
+      entry: JournalEntry.fromJson(entryJson),
+      pick: (limit) async => [photo('leaf.jpg')],
+    );
+    await scrollToBottom(tester);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    // The picked photo is after the entry's 2 links.
+    final picked =
+        find.byWidgetPredicate((w) => w is Image && w.image is MemoryImage);
+    await tester.ensureVisible(picked);
+    await tester.pumpAndSettle();
+    await tester.tap(picked);
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 3'), findsOneWidget);
+
+    await tester.tapAt(const Offset(370, 830));
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 3'), findsNothing);
+    expect(find.byType(EntryFormScreen), findsOneWidget);
+  });
+
   testWidgets('the gallery only offers what still fits in 5 photos',
       (tester) async {
     int? asked;

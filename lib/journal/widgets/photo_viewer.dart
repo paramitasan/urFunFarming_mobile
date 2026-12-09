@@ -6,9 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/journal/format.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
-
-// Figma: Scrim, #0C1C14 at 92%, over the whole app.
-const _scrim = Color(0xEB0C1C14);
+import 'package:urfunfarming_mobile/theme.dart';
 
 /// The Hero tag of photo [index] of entry [entryId]. The entry id keeps two
 /// entries with a "photo 1" from sharing a tag.
@@ -22,31 +20,68 @@ Future<void> showPhotoViewer(
   required JournalEntry entry,
   int start = 0,
 }) {
+  return _open(
+    context,
+    PhotoViewer(
+      photos: [for (final photo in entry.photos) NetworkImage(photo.src)],
+      title: '$plantName · ${heightText(entry.heightCm)}',
+      subtitle: '${longDate(entry.date)} · ${timeText(entry.time)} · '
+          '${entry.stage.label}',
+      heroTags: [
+        for (var i = 0; i < entry.photos.length; i++) photoHeroTag(entry.id, i),
+      ],
+      start: start,
+    ),
+  );
+}
+
+/// Opens the photos of a form that isn't saved yet: links and photos
+/// picked on the phone. No entry info yet, so only the "1 / 3" counter.
+Future<void> showFormPhotos(
+  BuildContext context, {
+  required List<ImageProvider> photos,
+  int start = 0,
+}) {
+  return _open(context, PhotoViewer(photos: photos, start: start));
+}
+
+Future<void> _open(BuildContext context, PhotoViewer viewer) {
   return Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
       opaque: false,
-      barrierColor: _scrim,
+      // Tapping the dark green around the photo closes it.
+      barrierDismissible: true,
+      // Same dark green as the sheets and menus.
+      barrierColor: AppColors.forest.withAlpha(115), // 45%
       barrierLabel: 'Close photos',
-      pageBuilder: (_, __, ___) =>
-          PhotoViewer(plantName: plantName, entry: entry, start: start),
+      pageBuilder: (_, __, ___) => viewer,
       transitionsBuilder: (_, animation, __, child) =>
           FadeTransition(opacity: animation, child: child),
     ),
   );
 }
 
-/// Figma: Plant journal · Photo viewer. One entry's photos, full width,
-/// with the entry's info and "1 / 5" on a dark fade at the bottom.
+/// Figma: Plant journal · Photo viewer. Photos full width, with the
+/// entry's info (when there is one) and "1 / 5" on a dark fade at the
+/// bottom.
 class PhotoViewer extends StatefulWidget {
   const PhotoViewer({
     super.key,
-    required this.plantName,
-    required this.entry,
+    required this.photos,
+    this.title,
+    this.subtitle,
+    this.heroTags,
     this.start = 0,
   });
 
-  final String plantName;
-  final JournalEntry entry;
+  final List<ImageProvider> photos;
+
+  /// "Cherry Tomato · 92 cm" and "24 Oct 2026 · 07.30 · Fruiting".
+  final String? title;
+  final String? subtitle;
+
+  /// One per photo, the same as its tile's, so it flies from the tile.
+  final List<String>? heroTags;
   final int start;
 
   @override
@@ -75,7 +110,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
 
   @override
   Widget build(BuildContext context) {
-    final photos = widget.entry.photos;
+    final photos = widget.photos;
     return Material(
       type: MaterialType.transparency,
       child: SafeArea(
@@ -113,8 +148,8 @@ class _PhotoViewerState extends State<PhotoViewer> {
                                   onPageChanged: (i) =>
                                       setState(() => _index = i),
                                   itemBuilder: (_, i) => _Photo(
-                                    src: photos[i].src,
-                                    heroTag: photoHeroTag(widget.entry.id, i),
+                                    image: photos[i],
+                                    heroTag: widget.heroTags?[i],
                                     label: 'Photo ${i + 1}',
                                     onZoom: (zoomed) =>
                                         setState(() => _zoomed = zoomed),
@@ -171,7 +206,8 @@ class _PhotoViewerState extends State<PhotoViewer> {
 
   /// Figma: Caption fade, Caption and Counter, at the photo's bottom.
   Widget _caption(int count) {
-    final entry = widget.entry;
+    final title = widget.title;
+    final subtitle = widget.subtitle;
     return Positioned(
       left: 0,
       right: 0,
@@ -196,27 +232,29 @@ class _PhotoViewerState extends State<PhotoViewer> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '${widget.plantName} · ${heightText(entry.heightCm)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                    if (title != null)
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${longDate(entry.date)} · ${timeText(entry.time)} · '
-                      '${entry.stage.label}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xCCFFFFFF), // white at 80%
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xCCFFFFFF), // white at 80%
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -250,19 +288,22 @@ class _PhotoViewerState extends State<PhotoViewer> {
   }
 }
 
-/// One photo from its link. While it loads: Figma's camera and "Photo n".
-/// A link that fails shows the broken photo card instead of crashing.
-/// Pinch with two fingers to zoom, double tap to go back to normal.
+/// One photo, from a link or picked on the phone. While it loads: Figma's
+/// camera and "Photo n". One that fails shows the broken photo card
+/// instead of crashing. Pinch with two fingers to zoom, double tap to go
+/// back to normal.
 class _Photo extends StatefulWidget {
   const _Photo({
-    required this.src,
+    required this.image,
     required this.heroTag,
     required this.label,
     required this.onZoom,
   });
 
-  final String src;
-  final String heroTag;
+  final ImageProvider image;
+
+  /// Null when there is no tile to fly from.
+  final String? heroTag;
   final String label;
 
   /// Tells the viewer when the photo is zoomed in or back to normal.
@@ -274,6 +315,14 @@ class _Photo extends StatefulWidget {
 
 class _PhotoState extends State<_Photo> {
   final _zoom = TransformationController();
+
+  // Same tag as the tile, so the photo grows out of it when it opens and
+  // shrinks back when it closes.
+  Widget _hero(Widget child) {
+    final tag = widget.heroTag;
+    return tag == null ? child : Hero(tag: tag, child: child);
+  }
+
   var _zoomed = false;
 
   @override
@@ -304,15 +353,12 @@ class _PhotoState extends State<_Photo> {
         transformationController: _zoom,
         minScale: 1,
         maxScale: 4,
-        // Same tag as the tile, so the photo grows out of it when it
-        // opens and shrinks back when it closes.
-        child: Hero(
-          tag: widget.heroTag,
-          child: Semantics(
+        child: _hero(
+          Semantics(
             image: true,
             label: widget.label,
-            child: Image.network(
-              widget.src,
+            child: Image(
+              image: widget.image,
               fit: BoxFit.contain,
               width: double.infinity,
               height: double.infinity,

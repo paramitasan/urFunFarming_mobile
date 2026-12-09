@@ -155,6 +155,21 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('tapping the dark area around the photo closes the viewer',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openTimeline(tester);
+    await tester.tap(find.bySemanticsLabel('Photo 1'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PageView), findsOneWidget);
+
+    // An empty corner, away from the photo, the dots and the X.
+    await tester.tapAt(const Offset(370, 830));
+    await tester.pumpAndSettle();
+    expect(find.byType(PageView), findsNothing);
+    semantics.dispose();
+  });
+
   testWidgets('zoomed in, a swipe moves inside the photo, double tap resets',
       (tester) async {
     final semantics = tester.ensureSemantics();

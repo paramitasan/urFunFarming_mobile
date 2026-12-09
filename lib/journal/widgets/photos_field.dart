@@ -9,6 +9,7 @@ import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/validation.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_fields.dart';
 import 'package:urfunfarming_mobile/journal/widgets/photo_slot.dart';
+import 'package:urfunfarming_mobile/journal/widgets/photo_viewer.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
 // Figma: upload/border, the dashed green of the photo boxes.
@@ -90,6 +91,19 @@ class _PhotosFieldState extends State<PhotosField> {
   void dispose() {
     _link.dispose();
     super.dispose();
+  }
+
+  // Opens the form's photos big, links first, then the picked ones,
+  // the same order as the tiles.
+  void _view(int start) {
+    showFormPhotos(
+      context,
+      photos: [
+        for (final link in widget.links) NetworkImage(link),
+        for (final upload in widget.uploads) MemoryImage(upload.bytes),
+      ],
+      start: start,
+    );
   }
 
   Future<void> _chooseFiles() async {
@@ -204,6 +218,7 @@ class _PhotosFieldState extends State<PhotosField> {
               for (final (i, link) in links.indexed)
                 _PhotoTile(
                   number: i + 1,
+                  onView: () => _view(i),
                   onRemove: () => widget.onRemove(i),
                   photo: PhotoSlot(
                     src: link,
@@ -215,6 +230,7 @@ class _PhotosFieldState extends State<PhotosField> {
               for (final (i, upload) in uploads.indexed)
                 _PhotoTile(
                   number: links.length + i + 1,
+                  onView: () => _view(links.length + i),
                   onRemove: () => widget.onRemoveUpload(i),
                   photo: Semantics(
                     image: true,
@@ -367,11 +383,13 @@ class _PhotoTile extends StatelessWidget {
   const _PhotoTile({
     required this.photo,
     required this.number,
+    required this.onView,
     required this.onRemove,
   });
 
   final Widget photo;
   final int number;
+  final VoidCallback onView;
   final VoidCallback onRemove;
 
   @override
@@ -381,7 +399,16 @@ class _PhotoTile extends StatelessWidget {
       height: 64,
       child: Stack(
         children: [
-          photo,
+          // Tap the photo to see it big. Filling the tile keeps it 71x64
+          // even when a photo can't be shown. The remove badge is on top,
+          // so it keeps its own tap.
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onView,
+              child: photo,
+            ),
+          ),
           Positioned(
             left: 46,
             top: 3,

@@ -142,6 +142,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Tapping the dark area above the menu closes it.
+    await tester.tap(find.bySemanticsLabel('Journal menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete journal'), findsOneWidget);
+    await tester.tapAt(const Offset(195, 40));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete journal'), findsNothing);
+
     await tester.tap(find.bySemanticsLabel('Journal menu'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete journal'));
