@@ -117,6 +117,22 @@ class JournalProvider extends ChangeNotifier {
     loadList();
   }
 
+  /// All of the grower's plants, for the Plant menu in the Filters sheet.
+  /// Null until loaded.
+  List<JournalPlant>? myPlants;
+
+  /// Loads [myPlants] each time the Filters sheet opens, so a plant added
+  /// in My gardens shows up. The old list stays while it loads. If it
+  /// fails, the menu shows what it had (or just "All plants").
+  Future<void> loadMyPlants() async {
+    try {
+      myPlants = await api.myPlants();
+      notifyListeners();
+    } on MarketFailure {
+      // Nothing to show; the list itself still works.
+    }
+  }
+
   // One plant's timeline.
   LoadStatus detailStatus = LoadStatus.loading;
   String detailError = '';

@@ -42,6 +42,22 @@ Future<List<http.Request>> openList(WidgetTester tester) async {
   final api = MarketApi(
     Uri.parse('https://example.test'),
     MockClient((request) async {
+      // The Plant menu's list: every plant the grower owns.
+      if (request.url.path == '/api/journal/my-plants/') {
+        return reply({
+          ...listJson,
+          'results': [
+            ...listJson['results']! as List,
+            {
+              'id': 2,
+              'display_name': 'Thai basil',
+              'garden_name': 'Tebet Rooftop Garden',
+              'planting_date': '2026-09-01',
+              'is_public': false,
+            },
+          ],
+        });
+      }
       sent.add(request);
       return reply(listJson);
     }),
@@ -95,5 +111,33 @@ void main() {
       tester.getSemantics(find.bySemanticsLabel('Flowering, 5')),
       matchesSemantics(isChecked: false, hasCheckedState: true),
     );
+  });
+
+  testWidgets('the Plant and Sort by menus change what Apply sends',
+      (tester) async {
+    final sent = await openList(tester);
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('All plants'));
+    await tester.pumpAndSettle();
+    // Each plant shows its garden after its name; Thai basil is the only
+    // one in Tebet Rooftop Garden.
+    await tester.tap(
+      find.textContaining('· Tebet Rooftop Garden', findRichText: true),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Thai basil'), findsOneWidget);
+
+    await tester.tap(find.text('Recently updated'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tallest first', findRichText: true));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    final query = sent.last.url.queryParametersAll;
+    expect(query['plant'], ['2']);
+    expect(query['sort'], ['tallest']);
   });
 }

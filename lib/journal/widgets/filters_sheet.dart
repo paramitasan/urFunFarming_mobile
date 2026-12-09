@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_colors.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
+import 'package:urfunfarming_mobile/journal/widgets/dropdown_menu.dart';
 import 'package:urfunfarming_mobile/journal/widgets/filter_option.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
@@ -63,6 +64,45 @@ class _FiltersSheetState extends State<FiltersSheet> {
     _stages = {...journal.stages};
     _healths = {...journal.healths};
     _sort = journal.sort;
+    // Fresh plant names for the Plant menu.
+    journal.loadMyPlants();
+  }
+
+  Future<void> _pickPlant(BuildContext box) async {
+    final plants = context.read<JournalProvider>().myPlants ?? const [];
+    // The value -1 stands for "All plants", since null means "closed".
+    final picked = await showDropdownMenu<int>(
+      anchor: box,
+      selected: _plant ?? -1,
+      choices: [
+        const MenuChoice(-1, 'All plants'),
+        for (final plant in plants)
+          MenuChoice(plant.id, plant.name, hint: plant.gardenName),
+      ],
+    );
+    if (picked != null) setState(() => _plant = picked == -1 ? null : picked);
+  }
+
+  Future<void> _pickSort(BuildContext box) async {
+    final picked = await showDropdownMenu<JournalSort>(
+      anchor: box,
+      selected: _sort,
+      choices: [
+        for (final sort in JournalSort.values) MenuChoice(sort, sort.label),
+      ],
+    );
+    if (picked != null) setState(() => _sort = picked);
+  }
+
+  // The chosen plant's name. Before the plant list has loaded, the name
+  // from the journal list is used if that plant is on this page.
+  String _plantLabel(JournalProvider journal) {
+    final id = _plant;
+    if (id == null) return 'All plants';
+    for (final plant in [...?journal.myPlants, ...journal.plants]) {
+      if (plant.id == id) return plant.name;
+    }
+    return 'One plant';
   }
 
   void _apply() {
@@ -109,10 +149,11 @@ class _FiltersSheetState extends State<FiltersSheet> {
                   _Section(
                     label: 'Plant',
                     gap: 6,
-                    child: _Dropdown(
-                      // The plant menu comes in the next step.
-                      value: _plant == null ? 'All plants' : 'One plant',
-                      onTap: null,
+                    child: Builder(
+                      builder: (box) => _Dropdown(
+                        value: _plantLabel(journal),
+                        onTap: () => _pickPlant(box),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -163,10 +204,11 @@ class _FiltersSheetState extends State<FiltersSheet> {
                   _Section(
                     label: 'Sort by',
                     gap: 6,
-                    child: _Dropdown(
-                      // The sort menu comes in the next step.
-                      value: _sort.label,
-                      onTap: null,
+                    child: Builder(
+                      builder: (box) => _Dropdown(
+                        value: _sort.label,
+                        onTap: () => _pickSort(box),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14 + 6),
