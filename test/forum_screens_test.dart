@@ -17,6 +17,7 @@ import 'package:urfunfarming_mobile/forum/screens/forum_detail_screen.dart';
 import 'package:urfunfarming_mobile/forum/screens/forum_form_screen.dart';
 import 'package:urfunfarming_mobile/forum/screens/forum_page.dart';
 import 'package:urfunfarming_mobile/forum/widgets/forum_style.dart';
+import 'package:urfunfarming_mobile/forum/widgets/reply_card.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
@@ -275,8 +276,9 @@ void main() {
         MarketApi(
           Uri.parse('https://example.com'),
           MockClient((req) async {
-            if (req.url.path == '/api/forum/topics/')
+            if (req.url.path == '/api/forum/topics/') {
               return _ok(_topicsPayload);
+            }
             return _ok({
               'count': 1,
               'page': 1,
@@ -509,7 +511,10 @@ void main() {
       expect(find.text('2 answers'), findsOneWidget);
       expect(find.text('Move to partial shade'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel(RegExp('Upvote')).at(1));
+      await tester.tap(find.descendant(
+        of: find.byType(ReplyCard),
+        matching: find.bySemanticsLabel(RegExp('Upvote')),
+      ));
       await tester.pumpAndSettle();
     });
 
@@ -656,6 +661,158 @@ void main() {
       await tester.tap(find.byTooltip('Remove image'));
       await tester.pumpAndSettle();
       expect(find.text('Choose a file'), findsOneWidget);
+    });
+  });
+
+  group('ForumPage navigation, filters, pagination & error states', () {
+    testWidgets(
+        'handles load retry, filter sheet options, pager circles, edit post, and create flow',
+        (tester) async {
+      _usePhoneViewport(tester);
+      var failInitialList = true;
+      final queriesSeen = <Uri>[];
+
+      final api = ForumApi(
+        MarketApi(
+          Uri.parse('https://example.com'),
+          MockClient((req) async {
+            final path = req.url.path;
+            if (path == '/api/auth/me/') {
+              return _ok({
+                'username': 'alice',
+                'display_name': 'Alice Green',
+                'roles': 'grower',
+              });
+            }
+            if (path == '/api/forum/topics/') {
+              return _ok(_topicsPayload);
+            }
+            if (path == '/api/forum/' && req.method == 'GET') {
+              queriesSeen.add(req.url);
+              if (failInitialList) {
+                failInitialList = false;
+                return _ok({'detail': 'Temporary failure'}, status: 500);
+              }
+              final page = int.parse(req.url.queryParameters['page'] ?? '1');
+              return _ok({
+                'count': 12,
+                'page': page,
+                'num_pages': 3,
+                'results': [
+                  _memberPost,
+                  {
+                    ..._memberPost,
+                    'id': 2,
+                    'title': 'Compost tea ratio',
+                  },
+                ],
+              });
+            }
+            if (path == '/api/forum/' && req.method == 'POST') {
+              return _ok({
+                ..._memberPost,
+                'id': 99,
+                'title': 'Created from FAB',
+                'updated_at': '2026-12-06T09:45:00+07:00',
+                'replies': const [],
+              }, status: 201);
+            }
+            if (path == '/api/forum/1/' && req.method == 'PUT') {
+              return _ok({
+                ..._memberPost,
+                'title': 'Updated basil title',
+                'updated_at': '2026-12-06T09:45:00+07:00',
+                'replies': const [],
+              });
+            }
+            if (path == '/api/forum/99/') {
+              return _ok({
+                ..._memberPost,
+                'id': 99,
+                'title': 'Created from FAB',
+                'updated_at': '2026-12-06T09:45:00+07:00',
+                'replies': const [],
+              });
+            }
+            return _ok({}, status: 404);
+          }),
+          session: memberSession,
+        ),
+      );
+
+      await tester.pumpWidget(_wrap(ForumPage(api: api)));
+      await tester.pumpAndSettle();
+
+      // Initial load error -> tap Try again.
+      expect(find.text('Try again'), findsOneWidget);
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Yellow basil leaves'), findsOneWidget);
+
+      // Search via keyboard submit action.
+      await tester.enterText(find.byType(TextField), 'basil');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(queriesSeen.last.queryParameters['q'], 'basil');
+
+      // Open filter sheet -> choose All topics, My questions, Sort by, Reset, then Apply.
+      await tester.tap(find.byTooltip('Filters'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('My questions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Newest first'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Oldest first').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset filter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All topics'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+
+      // Pagination: tap page '2' circle, then Previous page button.
+      await tester.tap(find.text('2'));
+      await tester.pumpAndSettle();
+      expect(queriesSeen.last.queryParameters['page'], '2');
+
+      await tester.tap(find.byTooltip('Previous page'));
+      await tester.pumpAndSettle();
+      expect(queriesSeen.last.queryParameters['page'], '1');
+
+      // Edit post from ForumPage card menu -> saves and returns.
+      await tester.tap(find.byTooltip('Post options').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Post'), findsOneWidget);
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Yellow basil leaves'), findsOneWidget);
+
+      // Create new post via FAB -> submits and navigates to ForumDetailScreen.
+      await tester.tap(find.text('New post'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Summary of your post'),
+        'Created from FAB',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Your question or thoughts'),
+        'How to start seedlings?',
+      );
+      await tester.ensureVisible(find.text('Select the topic of your post'));
+      await tester.tap(find.text('Select the topic of your post'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Plant care').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Create post'));
+      await tester.tap(find.text('Create post'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Created from FAB'), findsOneWidget);
+      await tester.tap(find.text('Back to forum'));
+      await tester.pumpAndSettle();
     });
   });
 }
