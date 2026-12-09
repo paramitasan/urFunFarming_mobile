@@ -240,8 +240,9 @@ class _ForumPageState extends State<ForumPage> {
             forumId: id,
             username: _username,
             topics: _topics)));
-    if (mounted)
+    if (mounted) {
       _load(silent: true); // votes, answers or the post itself changed
+    }
   }
 
   Future<void> _newPost() async {
@@ -309,7 +310,9 @@ class _ForumPageState extends State<ForumPage> {
       _wasMember = _member;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (!_member && _show == 'mine') _show = '';
+        if (!_member && _show == 'mine') {
+          _show = '';
+        }
         _loadUser();
         _load(page: 1, silent: true);
       });
@@ -451,7 +454,7 @@ class _ForumPageState extends State<ForumPage> {
             onDelete: () => _delete(forum),
           ),
         ),
-      if (data.numPages > 1)
+      if (data.numPages > 0)
         _Pager(
             page: data.page,
             numPages: data.numPages,
