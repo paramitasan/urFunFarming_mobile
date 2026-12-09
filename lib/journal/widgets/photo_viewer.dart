@@ -153,6 +153,8 @@ class _PhotoViewerState extends State<PhotoViewer> {
                                     label: 'Photo ${i + 1}',
                                     onZoom: (zoomed) =>
                                         setState(() => _zoomed = zoomed),
+                                    onTapOutside: () =>
+                                        Navigator.of(context).pop(),
                                   ),
                                 ),
                                 _caption(photos.length),
@@ -298,6 +300,7 @@ class _Photo extends StatefulWidget {
     required this.heroTag,
     required this.label,
     required this.onZoom,
+    required this.onTapOutside,
   });
 
   final ImageProvider image;
@@ -308,6 +311,9 @@ class _Photo extends StatefulWidget {
 
   /// Tells the viewer when the photo is zoomed in or back to normal.
   final ValueChanged<bool> onZoom;
+
+  /// A tap in the empty space around the picture, like the dark area.
+  final VoidCallback onTapOutside;
 
   @override
   State<_Photo> createState() => _PhotoState();
@@ -325,6 +331,16 @@ class _PhotoState extends State<_Photo> {
 
   var _zoomed = false;
 
+  // The picture's own width and height, known once it has loaded.
+  ImageStream? _stream;
+  Size? _pictureSize;
+  late final _gotPicture = ImageStreamListener((info, _) {
+    _pictureSize = Size(
+      info.image.width.toDouble(),
+      info.image.height.toDouble(),
+    );
+  });
+
   @override
   void initState() {
     super.initState();
@@ -332,9 +348,34 @@ class _PhotoState extends State<_Photo> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _stream?.removeListener(_gotPicture);
+    _stream = widget.image.resolve(createLocalImageConfiguration(context))
+      ..addListener(_gotPicture);
+  }
+
+  @override
   void dispose() {
+    _stream?.removeListener(_gotPicture);
     _zoom.dispose();
     super.dispose();
+  }
+
+  // A tall photo fills the box from top to bottom, a wide one leaves
+  // empty space above and below it. Only a tap in that empty space
+  // closes the viewer, a tap on the picture itself doesn't.
+  void _tapped(TapUpDetails details) {
+    final picture = _pictureSize;
+    final box = context.size;
+    // Still loading or broken: the whole box counts as the photo.
+    if (picture == null || box == null) return;
+    // Same "contain" fit as the Image, in the middle of the box.
+    final fitted = applyBoxFit(BoxFit.contain, picture, box).destination;
+    final shown = Alignment.center.inscribe(fitted, Offset.zero & box);
+    // When zoomed in, find the spot on the unzoomed photo first.
+    final spot = _zoom.toScene(details.localPosition);
+    if (!shown.contains(spot)) widget.onTapOutside();
   }
 
   void _checkZoom() {
@@ -348,6 +389,7 @@ class _PhotoState extends State<_Photo> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      onTapUp: _tapped,
       onDoubleTap: _zoomed ? () => _zoom.value = Matrix4.identity() : null,
       child: InteractiveViewer(
         transformationController: _zoom,

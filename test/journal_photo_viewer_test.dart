@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +80,40 @@ Future<void> openTimeline(WidgetTester tester) async {
         ),
       ),
     ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// A plain photo of the given size, made in the test.
+Future<MemoryImage> plainPhoto(WidgetTester tester, int width, int height) {
+  return tester.runAsync(() async {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawColor(const Color(0xFF2E7D4A), BlendMode.src);
+    final image = await recorder.endRecording().toImage(width, height);
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    return MemoryImage(png!.buffer.asUint8List());
+  }).then((photo) => photo!);
+}
+
+/// The form's viewer with [photo], loaded and ready.
+Future<void> openPhoto(WidgetTester tester, MemoryImage photo) async {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showFormPhotos(context, photos: [photo]),
+          child: const Text('Open'),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Open'));
+  await tester.pumpAndSettle();
+  await tester.runAsync(
+    () => precacheImage(photo, tester.element(find.byType(PageView))),
   );
   await tester.pumpAndSettle();
 }
@@ -168,6 +203,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PageView), findsNothing);
     semantics.dispose();
+  });
+
+  testWidgets('a wide photo: the space above it closes, the photo does not',
+      (tester) async {
+    await openPhoto(tester, await plainPhoto(tester, 600, 200));
+    final box = tester.getRect(find.byType(PageView));
+
+    await tester.tapAt(box.center);
+    await tester.pumpAndSettle();
+    expect(find.byType(PageView), findsOneWidget);
+
+    await tester.tapAt(box.topCenter + const Offset(0, 20));
+    await tester.pumpAndSettle();
+    expect(find.byType(PageView), findsNothing);
+  });
+
+  testWidgets('a tall photo fills the box, so its top stays open',
+      (tester) async {
+    await openPhoto(tester, await plainPhoto(tester, 200, 600));
+    final box = tester.getRect(find.byType(PageView));
+
+    await tester.tapAt(box.topCenter + const Offset(0, 20));
+    await tester.pumpAndSettle();
+    expect(find.byType(PageView), findsOneWidget);
   });
 
   testWidgets('zoomed in, a swipe moves inside the photo, double tap resets',
