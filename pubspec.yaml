@@ -36,6 +36,7 @@ dependencies:
   # pub picks the newest flutter_svg that each Flutter version supports
   # (2.0.10 on Flutter 3.24.5, newer releases on newer Flutter).
   flutter_svg: ^2.0.10
+  provider: ^6.1.5+1
   image_picker: ^1.1.2
 
 dev_dependencies:

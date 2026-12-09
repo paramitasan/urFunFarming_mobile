@@ -281,7 +281,7 @@ class _AppShellState extends State<AppShell> {
         ),
       AppDestination.explore => const ExplorePage(),
       AppDestination.gardens => const GardensPage(),
-      AppDestination.journal => const JournalPage(),
+      AppDestination.journal => JournalPage(api: _marketApi),
       AppDestination.care => CarePage(api: _careApi),
     };
   }
