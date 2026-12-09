@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
+import 'package:urfunfarming_mobile/journal/screens/new_journal_screen.dart';
 import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
 import 'package:urfunfarming_mobile/journal/widgets/add_button.dart';
 import 'package:urfunfarming_mobile/journal/widgets/active_filters.dart';
@@ -67,10 +68,10 @@ class _JournalListScreenState extends State<JournalListScreen> {
     );
   }
 
-  /// The 3-step new journal comes in a later piece.
+  /// Opens the 3-step new journal inside the journal's own navigator.
   void _newJournal() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('New journal is coming soon.')),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const NewJournalScreen()),
     );
   }
 

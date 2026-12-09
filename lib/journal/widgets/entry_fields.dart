@@ -163,6 +163,78 @@ class PickerField extends StatelessWidget {
   }
 }
 
+/// Figma: Dropdown (Form). A 48 px box with the chosen value and a
+/// chevron; tapping it opens a menu under it. [onTap] gets the box's own
+/// context, so the menu knows where to open.
+class FormDropdown extends StatelessWidget {
+  const FormDropdown({
+    super.key,
+    required this.value,
+    required this.semanticLabel,
+    required this.onTap,
+    this.hasError = false,
+  });
+
+  final String value;
+
+  /// e.g. "Plant", read out with the value.
+  final String semanticLabel;
+  final void Function(BuildContext box) onTap;
+  final bool hasError;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      value: value,
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: _radius,
+          side: BorderSide(
+            color: hasError ? AppColors.danger : AppColors.field,
+          ),
+        ),
+        child: InkWell(
+          onTap: () => onTap(context),
+          borderRadius: _radius,
+          child: SizedBox(
+            height: 48,
+            child: Padding(
+              // Figma's 14 plus the 1 px border, like the picker field.
+              padding: const EdgeInsets.symmetric(horizontal: 15),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.forest,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SvgPicture.asset(
+                    'assets/icons/journal_dropdown.svg',
+                    width: 18,
+                    height: 18,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Figma: Text input (48 px, optional unit like "cm") and Textarea (at
 /// least 140 px) of the journal form. Red border when [hasError].
 class JournalTextField extends StatelessWidget {
