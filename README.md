@@ -18,7 +18,7 @@ Faculty of Computer Science, Universitas Indonesia, Odd Semester 2026/2027
 | Deployed app (PWS) | https://paramita-santoso-urfunfarming.pws.cs.ui.ac.id/ |
 | External API | [BMKG public weather forecast API](https://data.bmkg.go.id/prakiraan-cuaca/) |
 | Figma design | https://www.figma.com/design/rDovEM0bwhNE0xkgKZhwV4/Farmerzz?node-id=832-265 |
-| APK | [Latest release](https://github.com/paramitasan/urFunFarming_mobile/releases/latest) |
+| APK | [Download v1.0.0](https://github.com/paramitasan/urFunFarming_mobile/releases/tag/v1.0.0) |
 | Promotion video | [Watch on YouTube](https://youtu.be/3Heea9llm2A) |
 
 
