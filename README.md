@@ -19,6 +19,7 @@ Faculty of Computer Science, Universitas Indonesia, Odd Semester 2026/2027
 | External API | [BMKG public weather forecast API](https://data.bmkg.go.id/prakiraan-cuaca/) |
 | Figma design | https://www.figma.com/design/rDovEM0bwhNE0xkgKZhwV4/Farmerzz?node-id=832-265 |
 | APK | [Latest release](https://github.com/paramitasan/urFunFarming_mobile/releases/latest) |
+| Promotion video | [Watch on YouTube](https://youtu.be/3Heea9llm2A) |
 
 
 
@@ -426,7 +427,7 @@ How token auth and multipart uploads work in DRF, how provider keeps the journal
 
 ### 5. Care Planning and Weather (Tahir)
 
-<!-- Tahir adds their disclosure here. -->
+Claude (Anthropic) and ChatGPT (OpenAI) were used as supporting tools. On the Flutter side I used them for questions about calling the Django API from `CareApi`, parsing the JSON into the model classes, handling failed requests and keeping the Plant care page consistent with the backend. ChatGPT mostly helped me turn my own spoken explanations into clear prompts for Claude. Claude also generated test cases for `test/care_api_test.dart` and `test/care_page_test.dart`, which I reviewed and ran myself. I made the implementation decisions and integrated every change myself. The full disclosure and the chat log are in the Django repository under [AI Disclosure](https://github.com/paramitasan/urFunFarming/blob/main/README.md#ai-disclosure).
 
 ### 6. Community Q&A Forum (Paramita)
 
