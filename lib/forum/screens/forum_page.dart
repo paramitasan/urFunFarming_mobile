@@ -70,7 +70,8 @@ class _ForumPageState extends State<ForumPage> {
   final _voting = <int>{};
 
   bool get _member => widget.api.isLoggedIn;
-  bool get _filtersActive => _topic.isNotEmpty || _show.isNotEmpty || _sort != 'newest';
+  bool get _filtersActive =>
+      _topic.isNotEmpty || _show.isNotEmpty || _sort != 'newest';
 
   @override
   void initState() {
@@ -92,7 +93,8 @@ class _ForumPageState extends State<ForumPage> {
   // The "+ New post" button is big, and shrinks to "+" at the end of the page.
   void _onScroll() {
     final p = _scroll.position;
-    final extended = p.maxScrollExtent <= 0 || p.pixels < p.maxScrollExtent - 24;
+    final extended =
+        p.maxScrollExtent <= 0 || p.pixels < p.maxScrollExtent - 24;
     if (extended != _fabExtended) setState(() => _fabExtended = extended);
   }
 
@@ -112,10 +114,11 @@ class _ForumPageState extends State<ForumPage> {
   Future<void> _load({int? page, bool silent = false}) async {
     final ticket = ++_ticket;
     if (page != null) _page = page;
-    if (!silent) {setState(() {
-          _loading = true;
-          _error = null;
-        });
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
     }
     try {
       final data = await widget.api.list(
@@ -171,7 +174,9 @@ class _ForumPageState extends State<ForumPage> {
           count: data.count,
           page: data.page,
           numPages: data.numPages,
-          results: [for (final f in data.results) f.id == updated.id ? updated : f],
+          results: [
+            for (final f in data.results) f.id == updated.id ? updated : f
+          ],
         ));
   }
 
@@ -231,8 +236,12 @@ class _ForumPageState extends State<ForumPage> {
   Future<void> _pushDetail(int id) async {
     await Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => ForumDetailScreen(
-            api: widget.api, forumId: id, username: _username, topics: _topics)));
-    if (mounted) _load(silent: true); // votes, answers or the post itself changed
+            api: widget.api,
+            forumId: id,
+            username: _username,
+            topics: _topics)));
+    if (mounted)
+      _load(silent: true); // votes, answers or the post itself changed
   }
 
   Future<void> _newPost() async {
@@ -260,7 +269,8 @@ class _ForumPageState extends State<ForumPage> {
     await _run(() async {
       final result = await widget.api.toggleVote(forum.id);
       if (mounted) {
-        _replace(forum.copyWith(voteCount: result.count, userVoted: result.voted));
+        _replace(
+            forum.copyWith(voteCount: result.count, userVoted: result.voted));
       }
     });
     _voting.remove(forum.id);
@@ -328,7 +338,8 @@ class _ForumPageState extends State<ForumPage> {
                       fontWeight: FontWeight.w800,
                       fontSize: 28)),
               const SizedBox(height: 4),
-              const Text('Ask growers a question, or share what worked for you.',
+              const Text(
+                  'Ask growers a question, or share what worked for you.',
                   style: TextStyle(color: ForumColors.body)),
               const SizedBox(height: 16),
               _searchBar(),
@@ -381,7 +392,8 @@ class _ForumPageState extends State<ForumPage> {
 
   List<Widget> _content() {
     final data = _data;
-    if (_loading && data == null || _loading && _error == null && data != null) {
+    if (_loading && data == null ||
+        _loading && _error == null && data != null) {
       return const [
         Padding(
             padding: EdgeInsets.symmetric(vertical: 48),
@@ -417,7 +429,8 @@ class _ForumPageState extends State<ForumPage> {
                 title: 'No discussions yet',
                 message: 'Start a forum and initiate discussions.',
                 action: _member
-                    ? ForumButton('New post', expand: false, onPressed: _newPost)
+                    ? ForumButton('New post',
+                        expand: false, onPressed: _newPost)
                     : null),
       ];
     }
@@ -448,7 +461,8 @@ class _ForumPageState extends State<ForumPage> {
 }
 
 class _Pager extends StatelessWidget {
-  const _Pager({required this.page, required this.numPages, required this.onPage});
+  const _Pager(
+      {required this.page, required this.numPages, required this.onPage});
 
   final int page;
   final int numPages;
@@ -471,7 +485,8 @@ class _Pager extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: Material(
               color: p == page ? ForumColors.ink : ForumColors.card,
-              shape: const CircleBorder(side: BorderSide(color: ForumColors.border)),
+              shape: const CircleBorder(
+                  side: BorderSide(color: ForumColors.border)),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: p == page ? null : () => onPage(p),
@@ -547,9 +562,11 @@ class _FilterSheetState extends State<_FilterSheet> {
                 icon: const Icon(Icons.close, color: ForumColors.ink)),
           ]),
           const _SheetLabel('Topic'),
-          _Option('All topics', _topic.isEmpty, () => setState(() => _topic = '')),
+          _Option(
+              'All topics', _topic.isEmpty, () => setState(() => _topic = '')),
           for (final t in widget.topics)
-            _Option(t.label, _topic == t.value, () => setState(() => _topic = t.value)),
+            _Option(t.label, _topic == t.value,
+                () => setState(() => _topic = t.value)),
           const Divider(height: 28),
           const _SheetLabel('Show'),
           for (final entry in shows.entries)
@@ -574,8 +591,8 @@ class _FilterSheetState extends State<_FilterSheet> {
             const SizedBox(width: 12),
             Expanded(
                 child: ForumButton('Apply',
-                    onPressed: () => Navigator.of(context)
-                        .pop(_Filters(topic: _topic, show: _show, sort: _sort)))),
+                    onPressed: () => Navigator.of(context).pop(
+                        _Filters(topic: _topic, show: _show, sort: _sort)))),
           ]),
         ]),
       ),
@@ -610,8 +627,12 @@ class _Option extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 9),
           child: Row(children: [
-            Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                size: 22, color: selected ? ForumColors.ink : ForumColors.muted),
+            Icon(
+                selected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                size: 22,
+                color: selected ? ForumColors.ink : ForumColors.muted),
             const SizedBox(width: 12),
             Text(label, style: const TextStyle(color: ForumColors.ink)),
           ]),

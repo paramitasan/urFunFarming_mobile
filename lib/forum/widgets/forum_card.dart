@@ -42,13 +42,15 @@ class ForumCard extends StatelessWidget {
     final author = forum.author;
     final description = forum.description ?? '';
     final cut = !full && description.length > previewLength;
-    final shown =
-        cut ? '${description.substring(0, previewLength).trimRight()}…' : description;
+    final shown = cut
+        ? '${description.substring(0, previewLength).trimRight()}…'
+        : description;
     final created = forum.createdAt;
     final posted = created == null
         ? ''
         : '${timeAgo(created)}${forum.isEdited == true ? ' (edited)' : ''}';
-    final answers = forum.replyCount == 1 ? '1 answer' : '${forum.replyCount} answers';
+    final answers =
+        forum.replyCount == 1 ? '1 answer' : '${forum.replyCount} answers';
 
     return Container(
       width: double.infinity,
@@ -178,8 +180,8 @@ class ForumCard extends StatelessWidget {
           const PopupMenuItem(value: _PostAction.edit, child: Text('Edit')),
           const PopupMenuItem(
               value: _PostAction.delete,
-              child: Text('Delete',
-                  style: TextStyle(color: ForumColors.danger))),
+              child:
+                  Text('Delete', style: TextStyle(color: ForumColors.danger))),
         ],
       );
 }

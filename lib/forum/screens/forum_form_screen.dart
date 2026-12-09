@@ -16,7 +16,8 @@ import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 /// Create a post, or edit [forum] when it is given. Pops with the saved
 /// [ForumDetail], or null when cancelled.
 class ForumFormScreen extends StatefulWidget {
-  const ForumFormScreen({super.key, required this.api, this.forum, this.topics});
+  const ForumFormScreen(
+      {super.key, required this.api, this.forum, this.topics});
 
   final ForumApi api;
   final Forum? forum;
@@ -43,7 +44,8 @@ class _ForumFormScreenState extends State<ForumFormScreen> {
   void initState() {
     super.initState();
     final forum = widget.forum;
-    final start = forum == null ? ForumFormData() : ForumFormData.fromForum(forum);
+    final start =
+        forum == null ? ForumFormData() : ForumFormData.fromForum(forum);
     _title = TextEditingController(text: start.title);
     _description = TextEditingController(text: start.description);
     _topic = start.topic;
@@ -69,7 +71,8 @@ class _ForumFormScreenState extends State<ForumFormScreen> {
   }
 
   void _clearError(String field) {
-    if (_errors.containsKey(field)) setState(() => _errors = {..._errors}..remove(field));
+    if (_errors.containsKey(field))
+      setState(() => _errors = {..._errors}..remove(field));
   }
 
   Future<void> _pickImage() async {
@@ -137,8 +140,7 @@ class _ForumFormScreenState extends State<ForumFormScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            BackLink('Back to forum',
-                onTap: () => Navigator.of(context).pop()),
+            BackLink('Back to forum', onTap: () => Navigator.of(context).pop()),
             const SizedBox(height: 16),
             Text(_editing ? 'Edit Post' : 'Create New Post',
                 style: const TextStyle(
@@ -163,7 +165,11 @@ class _ForumFormScreenState extends State<ForumFormScreen> {
                     TextField(
                       controller: _title,
                       maxLength: ForumFormData.titleMaxLength,
-                      buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+                      buildCounter: (_,
+                              {required currentLength,
+                              required isFocused,
+                              maxLength}) =>
+                          null,
                       onChanged: (_) => _clearError('title'),
                       decoration: forumInputDecoration(
                           hint: 'Summary of your post',
@@ -177,7 +183,10 @@ class _ForumFormScreenState extends State<ForumFormScreen> {
                       maxLines: 8,
                       maxLength: ForumFormData.descriptionMaxLength,
                       onChanged: (_) => _clearError('description'),
-                      buildCounter: (_, {required currentLength, required isFocused, maxLength}) =>
+                      buildCounter: (_,
+                              {required currentLength,
+                              required isFocused,
+                              maxLength}) =>
                           Text('$currentLength / $maxLength',
                               style: const TextStyle(color: ForumColors.muted)),
                       decoration: forumInputDecoration(
@@ -273,8 +282,8 @@ class _ForumFormScreenState extends State<ForumFormScreen> {
         onRemove: () => setState(() => _removeCurrent = true),
       );
     } else {
-      content = _UploadBox(
-          onChoose: _pickImage, error: _errors['image'] != null);
+      content =
+          _UploadBox(onChoose: _pickImage, error: _errors['image'] != null);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _label(label, optional: _editing ? null : '(optional)'),

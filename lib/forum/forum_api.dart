@@ -46,7 +46,8 @@ class ForumApi {
       'page': '$page',
     };
     final token = market.session?.token;
-    var response = await _send('GET', '/api/forum/', token: token, query: params);
+    var response =
+        await _send('GET', '/api/forum/', token: token, query: params);
     if (response.statusCode == 401 && token != null) {
       if (market.session?.token == token) market.session = null;
       response = await _send('GET', '/api/forum/', query: params);
@@ -79,8 +80,8 @@ class ForumApi {
     if (response.statusCode != 204) _json(response);
   }
 
-  Future<VoteResult> toggleVote(int id) async => VoteResult.fromJson(
-      _json(await _authed('POST', '/api/forum/$id/vote/')));
+  Future<VoteResult> toggleVote(int id) async =>
+      VoteResult.fromJson(_json(await _authed('POST', '/api/forum/$id/vote/')));
 
   /// Returns the new value of is_answered.
   Future<bool> toggleAnswered(int id) async {

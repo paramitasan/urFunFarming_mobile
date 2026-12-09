@@ -9,7 +9,8 @@ class ReplyFormData {
   ReplyFormData({this.body = ''});
 
   /// Pre-fills the edit form.
-  factory ReplyFormData.fromReply(Reply reply) => ReplyFormData(body: reply.body);
+  factory ReplyFormData.fromReply(Reply reply) =>
+      ReplyFormData(body: reply.body);
 
   static String? validateBody(String? value) {
     final text = (value ?? '').trim();

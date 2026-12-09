@@ -307,8 +307,8 @@ Future<bool> confirmDelete(
               height: 48,
               decoration: const BoxDecoration(
                   color: ForumColors.chip, shape: BoxShape.circle),
-              child: const Icon(Icons.delete_outline,
-                  color: ForumColors.danger),
+              child:
+                  const Icon(Icons.delete_outline, color: ForumColors.danger),
             ),
             const SizedBox(width: 16),
             Expanded(

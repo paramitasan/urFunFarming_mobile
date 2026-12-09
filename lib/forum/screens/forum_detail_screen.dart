@@ -143,8 +143,8 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     await _run(() async {
       final answered = await widget.api.toggleAnswered(detail.forum.id);
       if (!mounted) return;
-      setState(() => _detail =
-          _detail?.copyWith(forum: _detail!.forum.copyWith(isAnswered: answered)));
+      setState(() => _detail = _detail?.copyWith(
+          forum: _detail!.forum.copyWith(isAnswered: answered)));
     });
   }
 
@@ -415,7 +415,9 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             minLines: 4,
             maxLines: 8,
             maxLength: ReplyFormData.bodyMaxLength,
-            buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+            buildCounter: (_,
+                    {required currentLength, required isFocused, maxLength}) =>
+                null,
             decoration: forumInputDecoration(
                 hint: 'Share your thoughts....', errorText: _replyError),
             onChanged: (_) {

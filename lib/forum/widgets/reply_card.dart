@@ -52,20 +52,19 @@ class ReplyCard extends StatelessWidget {
           AuthorAvatar(initials: reply.author.initials, size: 38),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(reply.author.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: ForumColors.ink,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15)),
-                  Text(posted,
-                      style: const TextStyle(
-                          color: ForumColors.body, fontSize: 13)),
-                ]),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(reply.author.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: ForumColors.ink,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15)),
+              Text(posted,
+                  style:
+                      const TextStyle(color: ForumColors.body, fontSize: 13)),
+            ]),
           ),
           if (isOwner && !editing)
             PopupMenuButton<_ReplyAction>(
@@ -91,7 +90,9 @@ class ReplyCard extends StatelessWidget {
             minLines: 3,
             maxLines: 8,
             maxLength: 3000,
-            buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+            buildCounter: (_,
+                    {required currentLength, required isFocused, maxLength}) =>
+                null,
             decoration: forumInputDecoration(errorText: editError),
           ),
           const SizedBox(height: 12),
