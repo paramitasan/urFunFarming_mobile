@@ -11,6 +11,7 @@ import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/validation.dart';
 import 'package:urfunfarming_mobile/journal/widgets/choice_chips.dart';
+import 'package:urfunfarming_mobile/journal/widgets/delete_sheet.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_fields.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_button.dart';
 import 'package:urfunfarming_mobile/journal/widgets/photos_field.dart';
@@ -173,6 +174,17 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     if (mounted) setState(() => _saving = false);
   }
 
+  // Delete from the edit form: after the sheet, back to the plant's
+  // page, where the entry is gone.
+  Future<void> _delete() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    if (await showDeleteEntrySheet(context, widget.entry!)) {
+      navigator.pop();
+      messenger.showSnackBar(const SnackBar(content: Text('Entry deleted.')));
+    }
+  }
+
   // The fields that show their own message.
   static const _fieldKeys = {
     'date',
@@ -304,7 +316,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     );
     final save = JournalButton(
       // Not in Figma: the label while the entry is being sent.
-      label: _saving ? 'Saving...' : 'Save',
+      label: _saving ? 'Saving…' : 'Save',
       onPressed: _saving ? null : _save,
     );
     if (!_editing) {
@@ -317,12 +329,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
       label: 'Delete',
       icon: 'assets/icons/journal_trash_white.svg',
       style: JournalButtonStyle.danger,
-      // The delete sheet comes in the next step.
-      onPressed: _saving
-          ? null
-          : () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Delete entry is coming soon.')),
-              ),
+      onPressed: _saving ? null : _delete,
     );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,

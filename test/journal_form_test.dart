@@ -203,4 +203,31 @@ void main() {
     expect(body['remove_photos'], [11]);
     expect(find.text('Changes saved.'), findsOneWidget);
   });
+
+  testWidgets('delete from the edit form asks first, then goes back',
+      (tester) async {
+    final sent = await openForm(
+      tester,
+      (request) async => switch (request.method) {
+        'DELETE' => http.Response('', 204),
+        _ when request.url.path == '/api/journal/plants/7/' =>
+          reply(detailJson),
+        _ => reply({'count': 0, 'page': 1, 'num_pages': 1, 'results': []}),
+      },
+      entry: JournalEntry.fromJson(entryJson),
+    );
+    await scrollToBottom(tester);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this entry?'), findsOneWidget);
+    // Nothing is sent until it is confirmed.
+    expect(sent.where((r) => r.method == 'DELETE'), isEmpty);
+
+    await tester.tap(find.text('Delete entry'));
+    await tester.pumpAndSettle();
+    final delete = sent.singleWhere((r) => r.method == 'DELETE');
+    expect(delete.url.path, '/api/journal/entries/3/');
+    expect(find.byType(EntryFormScreen), findsNothing);
+    expect(find.text('Entry deleted.'), findsOneWidget);
+  });
 }

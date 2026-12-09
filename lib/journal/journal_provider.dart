@@ -164,6 +164,13 @@ class JournalProvider extends ChangeNotifier {
     await _reloadAfterChange(entry.planting);
   }
 
+  /// Deletes an entry and its photos, then updates the timeline and the
+  /// list. After the last entry the timeline shows "No entries yet".
+  Future<void> deleteEntry(JournalEntry entry) async {
+    await api.deleteEntry(entry.id);
+    await _reloadAfterChange(entry.planting);
+  }
+
   // After a change: get the plant again without the loading cards, so the
   // timeline does not flash, and reload the list, which shows the latest
   // entry and Public / Private too.

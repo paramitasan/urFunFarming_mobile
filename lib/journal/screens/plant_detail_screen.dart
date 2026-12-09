@@ -6,6 +6,7 @@ import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/screens/entry_form_screen.dart';
 import 'package:urfunfarming_mobile/journal/widgets/add_button.dart';
+import 'package:urfunfarming_mobile/journal/widgets/delete_sheet.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_menu_sheet.dart';
@@ -144,8 +145,9 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
           ),
         );
       case EntryMenuChoice.delete:
-        // The delete sheet comes in the next step.
-        _say('Delete entry is coming soon.');
+        if (await showDeleteEntrySheet(context, entry)) {
+          _say('Entry deleted.');
+        }
     }
   }
 
