@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:urfunfarming_mobile/journal/journal_colors.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
 // Figma: field corners are 10 in the journal form.
@@ -300,6 +301,89 @@ class FormErrorBanner extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Figma: Back link. An arrow and "Back", 44 px high to tap easily.
+class BackLink extends StatelessWidget {
+  const BackLink({super.key, required this.onTap, this.label = 'Back'});
+
+  final VoidCallback onTap;
+
+  /// e.g. "Back to journal" on the new journal form.
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadii.sm),
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SvgPicture.asset('assets/icons/journal_back.svg', width: 18),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.forest,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Figma: Form card. White, rounded, with 20 px between its parts.
+class FormCard extends StatelessWidget {
+  const FormCard({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: cardBorder),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, child) in children.indexed) ...[
+            if (i > 0) const SizedBox(height: 20),
+            child,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Fields marked * are required."
+class RequiredNote extends StatelessWidget {
+  const RequiredNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Text.rich(
+      TextSpan(
+        text: 'Fields marked ',
+        children: [
+          TextSpan(text: '*', style: TextStyle(color: AppColors.danger)),
+          TextSpan(text: ' are required.'),
+        ],
+      ),
+      style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.muted),
     );
   }
 }
