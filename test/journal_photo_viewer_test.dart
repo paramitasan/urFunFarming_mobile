@@ -1,0 +1,130 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
+import 'package:urfunfarming_mobile/journal/journal_api.dart';
+import 'package:urfunfarming_mobile/journal/journal_provider.dart';
+import 'package:urfunfarming_mobile/journal/models.dart';
+import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
+import 'package:urfunfarming_mobile/marketplace/market_api.dart';
+
+final entryJson = {
+  'id': 3,
+  'planting': 7,
+  'date': '2026-10-24',
+  'time': '07:30:00',
+  'height_cm': 92,
+  'stage': 'fruiting',
+  'health': 'healthy',
+  'observation': 'First 6 fruits set on the lower truss.',
+  'photos': [
+    {'id': 1, 'src': 'https://example.test/a.jpg'},
+    {'id': 2, 'src': 'https://example.test/b.jpg'},
+    {'id': 3, 'src': 'https://example.test/c.jpg'},
+  ],
+};
+
+final plant = JournalPlant.fromJson({
+  'id': 7,
+  'display_name': 'Cherry Tomato',
+  'garden_name': 'Tebet Rooftop Garden',
+  'planting_date': '2026-09-01',
+  'is_public': true,
+  'latest_entry': entryJson,
+});
+
+/// The plant's timeline with one entry of three photos.
+Future<void> openTimeline(WidgetTester tester) async {
+  final api = MarketApi(
+    Uri.parse('https://example.test'),
+    MockClient(
+      (request) async => http.Response(
+        jsonEncode({
+          'id': 7,
+          'display_name': 'Cherry Tomato',
+          'garden_name': 'Tebet Rooftop Garden',
+          'planting_date': '2026-09-01',
+          'is_public': true,
+          'day_number': 54,
+          'grower_name': 'Mia',
+          'is_owner': true,
+          'entries': [entryJson],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      ),
+    ),
+    session: const MarketSession('abc', 'Mia', true),
+  );
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ChangeNotifierProvider(
+      create: (_) => JournalProvider(JournalApi(api)),
+      child: MaterialApp(
+        home: Scaffold(body: PlantDetailScreen(plant: plant)),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('a photo opens the viewer at that photo', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openTimeline(tester);
+
+    await tester.tap(find.bySemanticsLabel('Photo 2'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.text('Cherry Tomato · 92 cm'), findsOneWidget);
+    expect(find.text('24 Oct 2026 · 07.30 · Fruiting'), findsOneWidget);
+    expect(
+      find.text('Swipe for more photos · swipe down to close'),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('swiping shows the next photo, X closes', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openTimeline(tester);
+    await tester.tap(find.bySemanticsLabel('Photo 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 3'), findsOneWidget);
+
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 3'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PageView), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('a link that fails shows the broken photo, not a crash',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openTimeline(tester);
+    await tester.tap(find.bySemanticsLabel('Photo 3'));
+    await tester.pumpAndSettle();
+
+    // Tests can't load images, so every link fails here.
+    expect(
+      find.descendant(
+        of: find.byType(PageView),
+        matching: find.text("Couldn't load this image"),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('3 / 3'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+}

@@ -11,6 +11,7 @@ import 'package:urfunfarming_mobile/journal/widgets/entry_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_menu_sheet.dart';
 import 'package:urfunfarming_mobile/journal/widgets/stage_header.dart';
+import 'package:urfunfarming_mobile/journal/widgets/photo_viewer.dart';
 import 'package:urfunfarming_mobile/journal/widgets/timeline_heading.dart';
 import 'package:urfunfarming_mobile/journal/widgets/timeline_entry_skeleton.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
@@ -240,6 +241,12 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
           previous: previous[entry.id],
           // Only the owner gets the menu.
           onMenu: detail.isOwner ? () => _openEntryMenu(entry) : null,
+          onPhoto: (i) => showPhotoViewer(
+            context,
+            plantName: detail.plant.name,
+            entry: entry,
+            start: i,
+          ),
         ),
         const SizedBox(height: 12),
       ],

@@ -18,6 +18,7 @@ class EntryCard extends StatelessWidget {
     required this.entry,
     required this.previous,
     this.onMenu,
+    this.onPhoto,
   });
 
   final JournalEntry entry;
@@ -25,6 +26,9 @@ class EntryCard extends StatelessWidget {
   /// The entry just before this one in time, to show the height change.
   /// Null for the first entry.
   final JournalEntry? previous;
+
+  /// Opens the photo viewer at the tapped photo.
+  final ValueChanged<int>? onPhoto;
 
   /// Opens the entry menu. Null hides the button (not the owner).
   final VoidCallback? onMenu;
@@ -75,7 +79,13 @@ class EntryCard extends StatelessWidget {
                       children: [
                         for (final (i, photo) in entry.photos.indexed) ...[
                           if (i > 0) const SizedBox(width: 6),
-                          PhotoSlot(src: photo.src, label: 'Photo ${i + 1}'),
+                          GestureDetector(
+                            onTap: onPhoto == null ? null : () => onPhoto!(i),
+                            child: PhotoSlot(
+                              src: photo.src,
+                              label: 'Photo ${i + 1}',
+                            ),
+                          ),
                         ],
                       ],
                     ),
