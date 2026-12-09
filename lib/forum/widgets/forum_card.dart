@@ -116,16 +116,34 @@ class ForumCard extends StatelessWidget {
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: Container(
-              height: 180,
-              width: double.infinity,
-              color: ForumColors.chip,
-              child: Image.network(forum.image!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Center(
-                      child: Icon(Icons.image_not_supported_outlined,
-                          color: ForumColors.muted))),
-            ),
+            child: full
+                ? Image.network(
+                    forum.image!,
+                    width: double.infinity,
+                    fit: BoxFit.fitWidth,
+                    errorBuilder: (_, __, ___) => Container(
+                      height: 180,
+                      width: double.infinity,
+                      color: ForumColors.chip,
+                      child: const Center(
+                        child: Icon(Icons.image_not_supported_outlined,
+                            color: ForumColors.muted),
+                      ),
+                    ),
+                  )
+                : Container(
+                    height: 180,
+                    width: double.infinity,
+                    color: ForumColors.chip,
+                    child: Image.network(
+                      forum.image!,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Center(
+                        child: Icon(Icons.image_not_supported_outlined,
+                            color: ForumColors.muted),
+                      ),
+                    ),
+                  ),
           ),
         ],
         const SizedBox(height: 14),
