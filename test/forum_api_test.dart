@@ -169,12 +169,14 @@ void main() {
         ..writeAsBytesSync([0x89, 0x50, 0x4E, 0x47]);
 
       final api = _buildApi((req) async {
-        if (req.headers['Content-Type']?.startsWith('multipart/form-data') ??
+        // CHANGED: decode bodyBytes with allowMalformed so binary PNG bytes don't throw FormatException
+        final bodyText = utf8.decode(req.bodyBytes, allowMalformed: true);
+        if (req.headers['content-type']?.startsWith('multipart/form-data') ??
             false) {
-          expect(req.body, contains('name="image"'));
-          expect(req.body, contains('leaf.png'));
+          expect(bodyText, contains('name="image"'));
+          expect(bodyText, contains('leaf.png'));
         } else {
-          expect(jsonDecode(req.body)['title'], 'No photo');
+          expect(jsonDecode(bodyText)['title'], 'No photo');
         }
         return _jsonResponse(_detailJson, status: 201);
       }, session: session);

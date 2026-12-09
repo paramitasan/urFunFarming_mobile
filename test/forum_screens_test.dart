@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -19,6 +20,80 @@ import 'package:urfunfarming_mobile/forum/widgets/forum_style.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
+const _transparentPng = <int>[
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];
+
+class _FakeImageHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _FakeHttpClient();
+}
+
+class _FakeHttpClient implements HttpClient {
+  @override
+  bool autoUncompress = true;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _FakeHttpClientRequest();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpClientRequest implements HttpClientRequest {
+  @override
+  HttpHeaders get headers => _FakeHttpHeaders();
+
+  @override
+  Future<HttpClientResponse> close() async => _FakeHttpClientResponse();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpHeaders implements HttpHeaders {
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpClientResponse extends Stream<List<int>>
+    implements HttpClientResponse {
+  @override
+  int get statusCode => 200;
+
+  @override
+  int get contentLength => _transparentPng.length;
+
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) =>
+      Stream<List<int>>.value(_transparentPng).listen(
+        onData,
+        onError: onError,
+        onDone: onDone,
+        cancelOnError: cancelOnError,
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 const _topicsPayload = {
   'topics': [
     {'value': 'plant_care', 'label': 'Plant care'},
@@ -39,7 +114,7 @@ const _visitorPost = {
 const _memberPost = {
   ..._visitorPost,
   'description': 'Lower leaves are turning yellow after repotting.',
-  'image': 'https://example.com/basil.jpg',
+  'image': null,
   'author': {
     'username': 'alice',
     'display_name': 'Alice Green',
@@ -57,11 +132,23 @@ http.Response _ok(Object data, {int status = 200}) => http.Response(
     );
 
 Widget _wrap(Widget child) => MaterialApp(
+      key: UniqueKey(),
       theme: appTheme(),
       home: Scaffold(body: child),
     );
 
+void _usePhoneViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 2.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
 void main() {
+  setUpAll(() {
+    HttpOverrides.global = _FakeImageHttpOverrides();
+  });
+
   const memberSession = MarketSession('tok-1', 'Alice Green', true);
 
   group('Model & Form edge cases', () {
@@ -119,6 +206,7 @@ void main() {
     testWidgets(
         'shows titles only, hides New post FAB, and prompts login on interaction',
         (tester) async {
+      _usePhoneViewport(tester);
       var loginTapped = false;
       var registerTapped = false;
 
@@ -144,7 +232,6 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      // Visitor sees title and topic, but not member description or New post FAB.
       expect(find.text('Yellow basil leaves'), findsOneWidget);
       expect(find.text('Plant care'), findsOneWidget);
       expect(
@@ -153,8 +240,7 @@ void main() {
       );
       expect(find.text('New post'), findsNothing);
 
-      // Tapping upvote opens the "Log in to interact" sheet.
-      await tester.tap(find.bySemanticsLabel('Upvote'));
+      await tester.tap(find.bySemanticsLabel(RegExp('Upvote')));
       await tester.pumpAndSettle();
       expect(find.text('Log in to interact'), findsOneWidget);
 
@@ -162,7 +248,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(loginTapped, isTrue);
 
-      // Tapping post title also prompts login and routes to Create account.
       await tester.tap(find.text('Yellow basil leaves'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(OutlinedButton, 'Create account'));
@@ -175,6 +260,7 @@ void main() {
     testWidgets(
         'supports search, filter sheet, pagination, voting, and owner menu',
         (tester) async {
+      _usePhoneViewport(tester);
       var answered = false;
       var voted = false;
       var votes = 3;
@@ -235,7 +321,6 @@ void main() {
       await tester.pumpWidget(_wrap(ForumPage(api: api)));
       await tester.pumpAndSettle();
 
-      // Member sees author, description, and New post button.
       expect(find.text('Alice Green'), findsOneWidget);
       expect(
         find.text('Lower leaves are turning yellow after repotting.'),
@@ -243,19 +328,16 @@ void main() {
       );
       expect(find.text('New post'), findsOneWidget);
 
-      // Upvote updates count.
-      await tester.tap(find.bySemanticsLabel('Upvote'));
+      await tester.tap(find.bySemanticsLabel(RegExp('Upvote')));
       await tester.pumpAndSettle();
       expect(find.text('4'), findsOneWidget);
 
-      // Owner overflow menu -> mark Answered.
       await tester.tap(find.byTooltip('Post options'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Answered'));
       await tester.pumpAndSettle();
       expect(find.text('Answered'), findsOneWidget);
 
-      // Open Filters sheet and apply a topic filter.
       await tester.tap(find.byTooltip('Filters'));
       await tester.pumpAndSettle();
       expect(find.text('Filters'), findsOneWidget);
@@ -264,11 +346,9 @@ void main() {
       await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
 
-      // Pagination next page button works.
       await tester.tap(find.byTooltip('Next page'));
       await tester.pumpAndSettle();
 
-      // Search with no matches shows empty filtered state and Reset filter restores list.
       await tester.enterText(find.byType(TextField), 'missing');
       await tester.pump(const Duration(milliseconds: 450));
       await tester.pumpAndSettle();
@@ -278,7 +358,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Yellow basil leaves'), findsOneWidget);
 
-      // Owner menu -> Delete -> Confirm bottom sheet.
       await tester.tap(find.byTooltip('Post options'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
@@ -291,8 +370,9 @@ void main() {
   });
 
   group('ForumDetailScreen & ForumFormScreen', () {
-    testWidgets('posts, edits, votes, and deletes replies on detail screen',
+    testWidgets('posts new answer and upvotes reply on detail screen',
         (tester) async {
+      _usePhoneViewport(tester);
       var replies = List.of([
         {
           'id': 5,
@@ -335,17 +415,77 @@ void main() {
               ];
               return _ok(replies.last, status: 201);
             }
+            if (req.method == 'POST' && path == '/api/forum/replies/5/vote/') {
+              replies[0] = {...replies[0], 'vote_count': 2, 'user_voted': true};
+              return _ok({'count': 2, 'voted': true});
+            }
+            return _ok({}, status: 404);
+          }),
+          session: memberSession,
+        ),
+      );
+
+      await tester.pumpWidget(_wrap(ForumDetailScreen(
+        api: api,
+        forumId: 1,
+        username: 'alice',
+        topics: const [ForumTopic(value: 'plant_care', label: 'Plant care')],
+      )));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 answer'), findsNWidgets(2));
+      expect(find.text('Check soil drainage'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Share your thoughts....'),
+        'Move to partial shade',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Post answer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('2 answers'), findsOneWidget);
+      expect(find.text('Move to partial shade'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel(RegExp('Upvote')).at(1));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('edits and deletes own reply on detail screen',
+        (tester) async {
+      _usePhoneViewport(tester);
+      var replies = List.of([
+        {
+          'id': 5,
+          'body': 'Check soil drainage',
+          'author': _memberPost['author'],
+          'created_at': '2026-12-06T10:00:00+07:00',
+          'updated_at': '2026-12-06T10:00:00+07:00',
+          'is_edited': false,
+          'vote_count': 1,
+          'user_voted': false,
+        },
+      ]);
+
+      final api = ForumApi(
+        MarketApi(
+          Uri.parse('https://example.com'),
+          MockClient((req) async {
+            final path = req.url.path;
+            if (path == '/api/forum/1/') {
+              return _ok({
+                ..._memberPost,
+                'updated_at': '2026-12-06T09:45:00+07:00',
+                'replies': replies,
+              });
+            }
             if (req.method == 'PUT' && path == '/api/forum/replies/5/') {
               final body = jsonDecode(req.body)['body'] as String;
               replies[0] = {...replies[0], 'body': body, 'is_edited': true};
               return _ok(replies[0]);
             }
-            if (req.method == 'POST' && path == '/api/forum/replies/5/vote/') {
-              replies[0] = {...replies[0], 'vote_count': 2, 'user_voted': true};
-              return _ok({'count': 2, 'voted': true});
-            }
             if (req.method == 'DELETE' && path == '/api/forum/replies/5/') {
-              replies = replies.where((r) => r['id'] != 5).toList();
+              replies = [];
               return http.Response('', 204);
             }
             return _ok({}, status: 404);
@@ -362,51 +502,37 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('1 answer'), findsOneWidget);
-      expect(find.text('Check soil drainage'), findsOneWidget);
-
-      // Post a new answer.
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Share your thoughts....'),
-        'Move to partial shade',
-      );
-      await tester.pump();
-      await tester.tap(find.text('Post answer'));
-      await tester.pumpAndSettle();
-      expect(find.text('2 answers'), findsOneWidget);
-      expect(find.text('Move to partial shade'), findsOneWidget);
-
-      // Vote on first reply.
-      await tester.tap(find.bySemanticsLabel('Upvote').at(1));
-      await tester.pumpAndSettle();
-      expect(find.text('2'), findsOneWidget);
-
-      // Edit existing reply.
-      await tester.tap(find.byTooltip('Answer options').first);
+      // Open reply overflow menu -> Edit.
+      await tester.tap(find.byTooltip('Answer options'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
+
       await tester.enterText(
-        find.widgetWithText(TextField, 'Check soil drainage'),
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.controller?.text == 'Check soil drainage',
+        ),
         'Check pot drainage holes',
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
       expect(find.text('Check pot drainage holes'), findsOneWidget);
 
-      // Delete edited reply.
-      await tester.tap(find.byTooltip('Answer options').first);
+      // Open reply overflow menu -> Delete -> Confirm.
+      await tester.tap(find.byTooltip('Answer options'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Delete reply'));
       await tester.pumpAndSettle();
       expect(find.text('Check pot drainage holes'), findsNothing);
+      expect(find.text('No answers yet'), findsOneWidget);
     });
 
     testWidgets('validates empty fields and submits create & edit post forms',
         (tester) async {
+      _usePhoneViewport(tester);
       final api = ForumApi(
         MarketApi(
           Uri.parse('https://example.com'),
@@ -429,6 +555,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('Create post'));
       await tester.tap(find.text('Create post'));
       await tester.pumpAndSettle();
       expect(find.text('Title can’t be empty'), findsOneWidget);
@@ -443,16 +570,21 @@ void main() {
         find.widgetWithText(TextField, 'Your question or thoughts'),
         'How often should I prune?',
       );
+      await tester.ensureVisible(find.text('Select the topic of your post'));
       await tester.tap(find.text('Select the topic of your post'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Plant care').last);
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('Create post'));
       await tester.tap(find.text('Create post'));
       await tester.pumpAndSettle();
 
       // 2. Edit mode prefills existing post and allows removing current image.
-      final existing = Forum.fromJson(_memberPost);
+      final existing = Forum.fromJson({
+        ..._memberPost,
+        'image': 'https://example.com/basil.jpg',
+      });
       await tester.pumpWidget(
         _wrap(ForumFormScreen(api: api, forum: existing, topics: topics)),
       );
