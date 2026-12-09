@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/screens/new_journal_screen.dart';
+import 'package:urfunfarming_mobile/journal/screens/over_app_route.dart';
 import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
 import 'package:urfunfarming_mobile/journal/widgets/add_button.dart';
 import 'package:urfunfarming_mobile/journal/widgets/active_filters.dart';
@@ -104,10 +105,14 @@ class _JournalListScreenState extends State<JournalListScreen> {
     }
   }
 
-  /// Opens the 3-step new journal inside the journal's own navigator.
-  void _newJournal() {
+  /// Opens the 3-step new journal over the whole app. Once it's saved,
+  /// the new plant's page opens here, under the app's bars again.
+  Future<void> _newJournal() async {
+    final plant =
+        await openOverApp<JournalPlant>(context, const NewJournalScreen());
+    if (plant == null || !mounted) return;
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const NewJournalScreen()),
+      MaterialPageRoute<void>(builder: (_) => PlantDetailScreen(plant: plant)),
     );
   }
 
