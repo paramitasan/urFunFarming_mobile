@@ -173,47 +173,48 @@ class EntryCard extends StatelessWidget {
   }
 }
 
-/// Figma: Mobile / Change pill. How much taller the plant got since the
-/// entry before, e.g. "↑ 7 cm".
+/// Figma: Mobile / Change pill. How much the plant changed since the entry
+/// before: green "↑ 7 cm" when taller, grey "↓ 5 cm" when shorter (after
+/// pruning or harvest, so not an error) and grey "±0 cm" when the same.
 class _ChangePill extends StatelessWidget {
   const _ChangePill(this.change);
 
   final double change;
 
   static const _green = Color(0xFF17714A);
+  static const _greyFill = Color(0xFFECEFE9);
 
   @override
   Widget build(BuildContext context) {
-    // Rounded like the text, so a tiny change does not show an arrow
-    // next to "0 cm".
+    // Rounded like the text, so a tiny change counts as the same height.
     final shown = double.parse(change.toStringAsFixed(2));
+    final taller = shown > 0;
+    final shorter = shown < 0;
     return Container(
       padding: const EdgeInsets.fromLTRB(7, 2, 9, 2),
       decoration: BoxDecoration(
-        color: AppColors.border,
+        color: taller ? AppColors.border : _greyFill,
         borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (shown != 0) ...[
-            // Shorter than before: the same arrow pointing down.
-            Transform.flip(
-              flipY: shown < 0,
-              child: SvgPicture.asset(
-                'assets/icons/journal_arrow_up.svg',
-                width: 13,
-                height: 13,
-              ),
+            SvgPicture.asset(
+              shorter
+                  ? 'assets/icons/journal_arrow_down.svg'
+                  : 'assets/icons/journal_arrow_up.svg',
+              width: 13,
+              height: 13,
             ),
             const SizedBox(width: 2),
           ],
           Text(
-            '${cmNumber(shown.abs())} cm',
-            style: const TextStyle(
+            shown == 0 ? '±0 cm' : '${cmNumber(shown.abs())} cm',
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: _green,
+              color: taller ? _green : AppColors.muted,
             ),
           ),
         ],
