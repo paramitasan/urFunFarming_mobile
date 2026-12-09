@@ -43,7 +43,8 @@ class JournalCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
+        // While managing, only the two buttons do something.
+        onTap: managing ? null : onTap,
         child: Padding(
           // Figma's padding plus the 1 px border.
           padding: const EdgeInsets.fromLTRB(13, 13, 9, 13),

@@ -101,6 +101,11 @@ void main() {
     // The round button shows it, so the card's "Public" goes.
     expect(find.text('Public'), findsNothing);
 
+    // Tapping the card itself does nothing while managing.
+    await tester.tap(find.textContaining('Rosella', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsOneWidget);
+
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text('Done'), findsNothing);
