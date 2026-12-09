@@ -17,9 +17,9 @@ class PagedForums {
   bool get hasNext => page < numPages;
 
   factory PagedForums.fromJson(Map<String, dynamic> json) => PagedForums(
-        count: json['count'] as int,
-        page: json['page'] as int,
-        numPages: json['num_pages'] as int,
+        count: (json['count'] as int?) ?? 0,
+        page: (json['page'] as int?) ?? 1,
+        numPages: (json['num_pages'] as int?) ?? 1,
         results: (json['results'] as List<dynamic>)
             .map((f) => Forum.fromJson(f as Map<String, dynamic>))
             .toList(),
