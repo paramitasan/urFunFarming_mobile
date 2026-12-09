@@ -1,5 +1,7 @@
 # urfunfarming_mobile
 
+[![CI](https://github.com/paramitasan/urFunFarming_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/paramitasan/urFunFarming_mobile/actions/workflows/main.yaml)
+
 **Urban Farming Community and Local Harvest Marketplace**
 
 Platform-Based Programming (PBP) Final Group Project (Theme: Sustainable Living)<br>
@@ -12,10 +14,11 @@ Faculty of Computer Science, Universitas Indonesia, Odd Semester 2026/2027
 | Resource | Link |
 | --- | --- |
 | Repository | https://github.com/paramitasan/urFunFarming_mobile/ |
+| Website repository | https://github.com/paramitasan/urFunFarming |
 | Deployed app (PWS) | https://paramita-santoso-urfunfarming.pws.cs.ui.ac.id/ |
 | External API | [BMKG public weather forecast API](https://data.bmkg.go.id/prakiraan-cuaca/) |
 | Figma design | https://www.figma.com/design/rDovEM0bwhNE0xkgKZhwV4/Farmerzz?node-id=832-265 |
-| APK | (soon) |
+| APK | [Latest release](https://github.com/paramitasan/urFunFarming_mobile/releases/latest) |
 
 
 
@@ -24,10 +27,14 @@ Faculty of Computer Science, Universitas Indonesia, Odd Semester 2026/2027
 urFunFarming connects small urban growers with each other and with people nearby who want locally grown food. A resident who grows vegetables or herbs on a balcony, rooftop, small garden or hydroponic setup can:
 
 - record their gardens and the plants in them,
-- keep a dated journal of how each plant is growing,
-- ask and answer growing questions in a community forum,
+- keep a dated journal with photos of how each plant is growing,
+- plan plant care around the weather forecast,
 - post surplus harvest in a marketplace so buyers nearby can arrange pickup,
-- check the weather before planning a pickup or plant care task.
+- ask and answer growing questions in a community forum.
+
+**Why it matters:** many people in the city grow a few plants but learn alone, and extra harvest often goes to waste. The app helps them keep track of their plants, learn from other growers and sell surplus food locally, which means less food waste and more people growing their own food.
+
+The app is the mobile version of our website. It has no database of its own: every page reads and saves through the website's REST API on PWS, so the app and the website always show the same data.
 
 
 
@@ -44,18 +51,20 @@ urFunFarming connects small urban growers with each other and with people nearby
 
 Module names: 1. Landing Page, Authentication and User Profiles; 2. Gardens and Plantings; 3. Plant Progress Journal; 4. Harvest Marketplace; 5. Care Planning and Weather; 6. Community Questions and Answers (Forum).
 
+Everyone keeps the module they built on the website. For the app, each member writes the Django REST Framework endpoints for their module in the website repo and the Flutter pages that use them.
+
 
 
 ## User Roles
 
 | Role | What they can do |
 | --- | --- |
-| Visitor (not logged in) | See the landing page, browse marketplace listings, explore public gardens and read forum question titles. Contact details, full forum discussions and private records are hidden. |
-| Grower | Everything a buyer can do, plus manage their own gardens and plantings, write plant journal entries, set each plant journal public or private, and post harvest listings. |
+| Visitor (not logged in) | See the home page, browse marketplace listings, explore public gardens and read forum question titles. The app asks them to log in when they try to do something that needs an account. |
+| Grower | Everything a buyer can do, plus manage their own gardens and plantings, write plant journal entries, set each plant journal public or private, plan care tasks and post harvest listings. |
 | Buyer | See growers' contact details on listings, read public gardens and public plant journals, and ask, answer and vote in the forum. |
-| Administrator | Manage users and moderate all records through the Django admin. |
+| Administrator | Manage users and moderate all records through the Django admin on the website. |
 
-One account can be both a grower and a buyer (`accounts.Profile` has `is_grower` and `is_buyer`). Being logged in never lets a user edit someone else's records: every edit and delete view checks the owner, and private records are filtered out in the query itself, not only hidden in the template.
+One account can be both a grower and a buyer (`accounts.Profile` has `is_grower` and `is_buyer`). Being logged in never lets a user edit someone else's records: the API checks the owner on every change, and private records are filtered out on the server, not only hidden in the app.
 
 
 
@@ -76,36 +85,141 @@ The main bar (Home, Market, Forum, Explore) is shown to everyone. Growers also g
 
 
 
+## How the App Is Built
+
+**Stack:** Flutter and Dart, [`http`](https://pub.dev/packages/http) for the API, [`flutter_svg`](https://pub.dev/packages/flutter_svg) for the icons from Figma, [`provider`](https://pub.dev/packages/provider) for state and [`image_picker`](https://pub.dev/packages/image_picker) for photo uploads.
+
+```
+lib/
+  main.dart          starts the app
+  config.dart        the API address (PWS by default)
+  theme.dart         ONE shared theme: AppColors, Poppins, AppCardStyle
+  screens/           app shell (both bottom bars, navigation) and the home pages
+  widgets/           shared widgets: buttons, fields, alerts, nav bars, empty state
+  auth/              module 1
+  gardens/, explore/ module 2
+  journal/           module 3
+  marketplace/       module 4
+  care/              module 5
+  forum/             module 6
+assets/              Poppins font, SVG icons and images
+docs/                longer pages for some modules
+```
+
+**Theme.** All colors and the font live in `lib/theme.dart`. Pages use `AppColors` and `AppCardStyle` instead of typing hex codes, so every module looks like one app. Font: Poppins. Main colors: green `#21C37E`, forest `#125133`, amber `#EA9E26`, background `#E6F0DC`, card `#FBFDFB`.
+
+**State and data flow.**
+
+```
+page  ->  provider / page state  ->  api class  ->  REST endpoint (PWS)  ->  DRF view  ->  database
+```
+
+- Models are plain Dart classes with hand-written `fromJson`.
+- Every finished page has loading, empty and error states (with a retry button), and actions give feedback with a SnackBar or a dialog.
+- Search fields wait a moment after you stop typing before calling the API.
+
+
+
+## Design and Screenshots
+
+The design was made in Figma first, then built in Flutter. Each module has its own page in the group Figma file, with the normal screens plus loading, empty, error, form error and logged out states.
+
+[Open the Figma file](https://www.figma.com/design/rDovEM0bwhNE0xkgKZhwV4/Farmerzz?node-id=832-265).
+
+Here are three screens from the Figma file for each module. Marketplace and Plant care don't have their own app frames in Figma yet, so their screens come from the mobile layout of the website, which the app follows.
+
+### Home and profile
+
+Home in the morning, home in the evening, and the profile page.
+
+<p>
+  <img src="docs/screenshots/home.png" width="250" alt="Home and profile 1">
+  <img src="docs/screenshots/home-2.png" width="250" alt="Home and profile 2">
+  <img src="docs/screenshots/home-3.png" width="250" alt="Home and profile 3">
+</p>
+
+### Gardens
+
+My gardens, a garden with its plants, and Explore gardens.
+
+<p>
+  <img src="docs/screenshots/gardens.png" width="250" alt="Gardens 1">
+  <img src="docs/screenshots/gardens-2.png" width="250" alt="Gardens 2">
+  <img src="docs/screenshots/gardens-3.png" width="250" alt="Gardens 3">
+</p>
+
+### Plant journal
+
+Journal list, a plant timeline, and the filters sheet.
+
+<p>
+  <img src="docs/screenshots/journal.png" width="250" alt="Plant journal 1">
+  <img src="docs/screenshots/journal-2.png" width="250" alt="Plant journal 2">
+  <img src="docs/screenshots/journal-3.png" width="250" alt="Plant journal 3">
+</p>
+
+### Marketplace
+
+Marketplace page, harvest listings, and the end of the list.
+
+<p>
+  <img src="docs/screenshots/marketplace.png" width="250" alt="Marketplace 1">
+  <img src="docs/screenshots/marketplace-2.png" width="250" alt="Marketplace 2">
+  <img src="docs/screenshots/marketplace-3.png" width="250" alt="Marketplace 3">
+</p>
+
+### Plant care
+
+Care tasks with today's weather, adding a task, and the next two days forecast.
+
+<p>
+  <img src="docs/screenshots/care.png" width="250" alt="Plant care 1">
+  <img src="docs/screenshots/care-2.png" width="250" alt="Plant care 2">
+  <img src="docs/screenshots/care-3.png" width="250" alt="Plant care 3">
+</p>
+
+### Forum
+
+Forum feed, editing a post, and deleting a post.
+
+<p>
+  <img src="docs/screenshots/forum.png" width="250" alt="Forum 1">
+  <img src="docs/screenshots/forum-2.png" width="250" alt="Forum 2">
+  <img src="docs/screenshots/forum-3.png" width="250" alt="Forum 3">
+</p>
+
+
 ## Web Service & Data Integration (Flutter ↔ PWS Django REST Framework)
 
-`urfunfarming_mobile` communicates with the existing **urFunFarming** web application deployed on **PWS (Pacil Web Service)** through a RESTful JSON API built with **Django REST Framework (DRF)**. Both the web and mobile clients share the same backend database so user accounts, gardens, plant journals, plant care tasks, marketplace listings, and forum threads stay synchronized.
+`urfunfarming_mobile` communicates with the **urFunFarming** web application deployed on **PWS (Pacil Web Service)** through a RESTful JSON API built with **Django REST Framework (DRF)**. Both the web and mobile clients share the same backend database, so user accounts, gardens, plant journals, care tasks, marketplace listings and forum threads stay in sync. The full API guide is `docs/API_AUTH.md` in the website repo.
 
 
 ### Architecture & Request Flow
 
-1. **Client Layer (Flutter / Dart):** Mobile screens send asynchronous HTTP requests (`http` package) to the PWS HTTPS endpoints and parse the JSON responses into Dart model classes (`fromJson`).
-2. **API & Serialization Layer (Django REST Framework):** Incoming requests are routed to DRF `APIView` / `ViewSet` endpoints on PWS. DRF **Serializers** validate incoming data, enforce field-level constraints, and convert Django ORM querysets into JSON responses.
+1. **Client Layer (Flutter / Dart):** screens send HTTP requests (`http` package) to the PWS HTTPS endpoints and parse the JSON responses into Dart model classes (`fromJson`).
+2. **API & Serialization Layer (Django REST Framework):** requests are routed to DRF views on PWS. Serializers and the website's own forms validate the data, so the app follows the same rules as the website.
 3. **Authentication & Authorization:**
    - Users log in or register through the `/api/auth/` endpoints.
-   - Login returns a token. The app keeps it and sends `Authorization: Token <token>` with every later request.
-   - If the server answers 401 (the token expired), the app drops the token and retries the request once as a visitor.
-   - `/api/care/` is grower-only, so there is nothing to retry as a visitor: the token is dropped and the page asks for a login.
-   - Role flags (`is_grower` and `is_buyer` on `accounts.Profile`) are returned upon login so the Flutter UI dynamically enables or restricts grower/buyer actions, while DRF permission classes enforce object-level ownership on the server.
-4. **External Weather Integration:** Care planning and pickup scheduling features retrieve forecast data from the [BMKG public weather forecast API](https://data.bmkg.go.id/prakiraan-cuaca/), either directly or normalized through the Django backend.
+   - Login returns a token. The app keeps one session and sends `Authorization: Token <token>` with every later request, so all modules share the same login.
+   - If the server answers 401 (the token expired), the app drops the token and retries the request once as a visitor, or asks the user to log in again where an account is required.
+   - Role flags (`is_grower` and `is_buyer`) come back on login, so the app shows or hides grower and buyer actions, while DRF permission classes enforce ownership on the server.
+4. **External Weather Integration:** care planning and marketplace pickup times use forecast data from the [BMKG public weather forecast API](https://data.bmkg.go.id/prakiraan-cuaca/), loaded and cached by the Django backend.
 
 
 ### Core API Endpoints Overview
 
-| Module | Endpoint | Status |
-| --- | --- | --- |
-| Auth & Profiles | POST /api/auth/register/, POST /api/auth/login/, POST /api/auth/logout/, GET /api/auth/me/ | Available |
-| Community Q&A Forum | GET /api/forum/ (list, public), GET /api/forum/<id>/ (detail with answers, login required) | Available, read-only; posting and voting planned |
-| Harvest Marketplace | GET/POST /api/marketplace/listings/, GET/PATCH/PUT/DELETE /api/marketplace/listings/<id>/, GET /api/marketplace/mine/, GET /api/marketplace/listings/<id>/pickup-weather/ | Available |
-| Gardens & Plantings | /api/gardens/ | Planned |
-| Plant Progress Journal | /api/journal/ | Planned |
-| Care Planning & Weather | GET/POST /api/care/tasks/, GET/PUT/DELETE /api/care/tasks/<id>/, POST /api/care/tasks/<id>/status/, GET /api/care/my-plantings/, GET/PUT /api/care/settings/, GET /api/care/weather/ | Available |
+| Module | Endpoint |
+| --- | --- |
+| Auth & Profiles | POST /api/auth/register/, POST /api/auth/login/, POST /api/auth/logout/, GET /api/auth/me/, GET/POST /api/auth/profile/, GET /api/auth/locations/, POST /api/auth/password/, POST /api/auth/delete/ |
+| Gardens & Plantings | /api/gardens/ |
+| Plant Progress Journal | GET /api/journal/, GET /api/journal/my-plants/, GET /api/journal/plants/<id>/, POST /api/journal/plants/<id>/visibility/, DELETE /api/journal/plants/<id>/entries/, POST /api/journal/entries/, GET/PUT/DELETE /api/journal/entries/<id>/ |
+| Harvest Marketplace | GET/POST /api/marketplace/listings/, GET/PATCH/PUT/DELETE /api/marketplace/listings/<id>/, GET /api/marketplace/mine/, GET /api/marketplace/listings/<id>/pickup-weather/ |
+| Care Planning & Weather | GET/POST /api/care/tasks/, GET/PUT/DELETE /api/care/tasks/<id>/, POST /api/care/tasks/<id>/status/, GET /api/care/my-plantings/, GET/PUT /api/care/settings/, GET /api/care/weather/ |
+| Community Q&A Forum | GET/POST /api/forum/, GET/PUT/PATCH/DELETE /api/forum/<id>/, POST /api/forum/<id>/vote/, POST /api/forum/<id>/answered/, POST /api/forum/<id>/replies/, PUT/DELETE /api/forum/replies/<id>/, POST /api/forum/replies/<id>/vote/, GET /api/forum/topics/ |
 
-Planned endpoints will follow the same token authentication and permission rules.
+- **Lists** are paged: `{count, page, num_pages, results}`.
+- **Errors:** `400` with a message per field (the forms show it under that field), `401` without a valid token, `403` when the record isn't yours or your role can't do it, `404` when it doesn't exist.
+- **Photos:** endpoints that take photos accept a link or a file upload (`multipart/form-data`).
 
 
 
@@ -113,17 +227,17 @@ Planned endpoints will follow the same token authentication and permission rules
 
 ### Module 1: Landing Page, Authentication and User Profiles (Idris)
 
-- **Scope:** Mobile onboarding/landing screen, login and registration flows integrated with PWS authentication, and user profile management.
+- **Scope:** home page for visitors and members, register (as a grower, a buyer or both), log in, log out, view and edit the profile, change password and delete the account.
 
 
 ### Module 2: Gardens and Plantings (Azkal)
 
-- **Scope:** Browse public urban gardens, manage personal garden spaces (balcony, rooftop, hydroponic), and track active plantings.
+- **Scope:** browse public urban gardens, manage personal garden spaces (balcony, rooftop, hydroponic) and their plantings with full create, edit and delete.
 
 
 ### Module 3: Plant Progress Journal (Ranu)
 
-- **Scope:** Chronological growth logs per planting with public/private visibility controls.
+- **Scope:** dated growth logs per planting (height, stage, health, notes and up to 5 photos), with search, filters and sorting, a full screen photo viewer, and public or private visibility per plant.
 
 
 ### Module 4: Harvest Marketplace (Marcel)
@@ -133,13 +247,13 @@ Planned endpoints will follow the same token authentication and permission rules
 
 ### Module 5: Care Planning and Weather (Tahir)
 
-- **Scope:** Plant care task reminders paired with local weather forecasts from the BMKG API.
+- **Scope:** plant care task reminders paired with local weather forecasts from the BMKG API.
 - [Tahir Ahmad · 2606816466: scope, mobile screens, Django API and local demo](docs/care.md). Open it from **Plant care** in the grower tools bar.
 
 
 ### Module 6: Community Questions and Answers (Paramita)
 
-- **Scope:** Community Q&A feed where buyers and growers can post questions, submit answers, and vote on helpful responses.
+- **Scope:** community Q&A feed where buyers and growers post questions, reply, vote on helpful answers and mark a question as answered.
 
 
 
@@ -148,21 +262,56 @@ Planned endpoints will follow the same token authentication and permission rules
 You need Flutter 3.24.5 or newer.
 
 ```bash
+git clone https://github.com/paramitasan/urFunFarming_mobile.git
+cd urFunFarming_mobile
 flutter pub get
 flutter run
 ```
 
-The app uses the PWS site by default (set in `lib/config.dart`). To use another backend, for example Django on your own machine (`10.0.2.2` is how the Android emulator reaches your computer):
+The app uses the PWS site by default (set in `lib/config.dart`). To use another backend, for example Django on your own machine:
 
 ```bash
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
+flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
 
-To try the app in Chrome, use `tool/demo_marketplace.sh` instead of `flutter run -d chrome`. It starts the Django API and serves the app at http://127.0.0.1:8000/app/.
+On the Android emulator use `http://10.0.2.2:8000` (that's how the emulator reaches your computer).
 
-Run the tests with `flutter test`.
+**To test it like a phone in Chrome:** press `Ctrl + Shift + I`, then `Ctrl + Shift + M` and pick a phone.
 
-### Team rules (keep the app building on Flutter 3.24.5)
+To try the marketplace in Chrome together with the Django API, `tool/demo_marketplace.sh` starts both and serves the app at http://127.0.0.1:8000/app/.
+
+**Building the APK:**
+
+```bash
+flutter build apk --release
+```
+
+The file is `build/app/outputs/flutter-apk/app-release.apk`.
+
+
+
+## Tests, CI and Releases
+
+```bash
+flutter analyze
+flutter test
+```
+
+- The tests cover the API classes (with a fake server), the providers and the pages: loading, empty and error states, forms and their validation, navigation, login and logout.
+- Tests never use the real internet. They use `MockClient` from the `http` package.
+- **CI:** GitHub Actions (`.github/workflows/main.yaml`, using Very Good Workflows) checks formatting, runs `flutter analyze` and runs all tests on every pull request and on pushes to `main` and feature branches.
+- **Releases:** pushing a tag like `v1.0.0` runs the checks again, builds the release APK and attaches it to a [GitHub Release](https://github.com/paramitasan/urFunFarming_mobile/releases).
+
+
+
+## Git Flow and Team Rules
+
+- Everyone works on their own branch (`feat/...`, `fix/...`, `docs/...`) and opens a pull request. Nobody commits straight to `main`.
+- Commit messages start with `feat:`, `fix:`, `style:`, `refactor:`, `test:`, `docs:` or `chore:`, and each commit is one small change.
+- Run `flutter analyze` and `flutter test` before opening a pull request.
+- Changes to shared files (`app_shell.dart`, `theme.dart`, `pubspec.yaml`) stay small and are announced in the group chat.
+
+### Keep the app building on Flutter 3.24.5
 
 - Import `package:flutter/material.dart`, not `material_ui`. Put these two lines above the import in every new file:
   `// Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.` and
@@ -175,12 +324,47 @@ Run the tests with `flutter test`.
 
 
 
+## Adding a Module to the App
+
+The app shell, theme and login are already set up, so a module only needs its own folder in `lib/`:
+
+1. **Models and API class** (copy `lib/journal/journal_api.dart` or `lib/care/care_api.dart`): read the token from the shared session and handle `401` the same way.
+2. **Screens and widgets** in your module folder. Use `AppColors`, `AppCardStyle` and the shared widgets in `lib/widgets/`, and give every page a loading, an empty and an error state.
+3. **Hook it up** in `lib/screens/app_shell.dart` by replacing your placeholder page with your real one (one line).
+4. **Tests** in `test/`, with `MockClient` for the API.
+
+
+
 ## Packages
 
 - `http`: calls the Django REST API.
 - `flutter_svg`: draws the icons exported from our Figma design.
+- `provider`: keeps page state (loading, data, error, filters) outside the widgets.
+- `image_picker`: picks photos from the phone gallery for uploads.
+
+
+
+## Credits
+
+- **Font:** [Poppins](https://fonts.google.com/specimen/Poppins), SIL Open Font License (`assets/fonts/OFL.txt`).
+- **Icons:** drawn in our Figma file and exported as SVG.
+- **Weather data:** [BMKG public weather forecast API](https://data.bmkg.go.id/prakiraan-cuaca/).
+- **Photos:** our own photos and free photos from Unsplash and Pexels, listed in the website repo's `docs/credits.md`.
+- **Packages:** Flutter, `http`, `flutter_svg`, `provider` and `image_picker`, each under its own open source license.
 
 
 
 ## AI Assistance
+
 Google Gemini assisted with drafting README.md. Claude assisted with the app skeleton and with editing README.md.
+
+<!-- Each member adds their own part below. -->
+
+| Module | Member | How AI was used |
+| --- | --- | --- |
+| 1. Landing Page, Authentication and User Profiles | Idris | |
+| 2. Gardens and Plantings | Azkal | |
+| 3. Plant Progress Journal | Ranu | |
+| 4. Harvest Marketplace | Marcel | |
+| 5. Care Planning and Weather | Tahir | |
+| 6. Community Q&A Forum | Paramita | |
