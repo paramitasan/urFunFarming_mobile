@@ -66,6 +66,25 @@ Future<void> openNewJournal(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Scrolls a button into view, then taps it. Step 2 is taller than the
+/// screen.
+Future<void> tapButton(WidgetTester tester, String label) async {
+  await tester.ensureVisible(find.text(label));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
+/// Picks Bok choy in step 1 and goes on to step 2.
+Future<void> goToStepTwo(WidgetTester tester) async {
+  await tester.tap(find.text('Choose a plant'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.textContaining('Bok choy', findRichText: true));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Next'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('Next without a plant shows the errors', (tester) async {
     await openNewJournal(tester);
@@ -98,15 +117,12 @@ void main() {
   testWidgets('Private is chosen first and Public changes the hint',
       (tester) async {
     await openNewJournal(tester);
-    expect(find.text('Only you can see its journal.'), findsOneWidget);
+    expect(find.text('Only you can see it.'), findsOneWidget);
 
     await tester.tap(find.text('Public'));
     await tester.pump();
 
-    expect(
-      find.text('Other growers and buyers can see its journal.'),
-      findsOneWidget,
-    );
+    expect(find.text('Anyone can see it.'), findsOneWidget);
   });
 
   testWidgets('Back to journal returns to the list', (tester) async {
@@ -114,5 +130,43 @@ void main() {
     await tester.tap(find.text('Back to journal'));
     await tester.pumpAndSettle();
     expect(find.text('Which plant?'), findsNothing);
+  });
+
+  testWidgets('Next with a plant goes to step 2', (tester) async {
+    await openNewJournal(tester);
+    await goToStepTwo(tester);
+
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+    expect(find.text('How is it doing?'), findsOneWidget);
+    expect(find.text('Height *', findRichText: true), findsOneWidget);
+    expect(find.text('Back'), findsOneWidget);
+  });
+
+  testWidgets('step 2 asks for the height before going on', (tester) async {
+    await openNewJournal(tester);
+    await goToStepTwo(tester);
+
+    await tapButton(tester, 'Next');
+
+    expect(
+      find.text('Some required fields are empty. Fill them in to continue.'),
+      findsOneWidget,
+    );
+    expect(find.text('Please enter the height in cm.'), findsOneWidget);
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+  });
+
+  testWidgets('Back keeps the answers of step 1', (tester) async {
+    await openNewJournal(tester);
+    await goToStepTwo(tester);
+    await tester.enterText(find.byType(TextField), '12');
+
+    await tapButton(tester, 'Back');
+    expect(find.text('Step 1 of 3'), findsOneWidget);
+    expect(find.text('Bok choy'), findsOneWidget);
+
+    // And the height is still there in step 2.
+    await tapButton(tester, 'Next');
+    expect(find.text('12'), findsOneWidget);
   });
 }

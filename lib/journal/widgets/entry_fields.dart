@@ -235,6 +235,104 @@ class FormDropdown extends StatelessWidget {
   }
 }
 
+/// Figma: Date and time. The date picker on the left, the 112 px time
+/// picker on the right, each with its label and error.
+class DateTimeRow extends StatelessWidget {
+  const DateTimeRow({
+    super.key,
+    required this.date,
+    required this.time,
+    required this.onPickDate,
+    required this.onPickTime,
+    this.dateError,
+    this.timeError,
+  });
+
+  /// The values as shown, e.g. "Mon, 7 Dec 2026" and "20.51".
+  final String date;
+  final String time;
+  final VoidCallback onPickDate;
+  final VoidCallback onPickTime;
+  final String? dateError;
+  final String? timeError;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: FieldBox(
+            label: 'Date',
+            required: true,
+            error: dateError,
+            child: PickerField(
+              hasError: dateError != null,
+              icon: 'assets/icons/journal_calendar.svg',
+              value: date,
+              semanticLabel: 'Date',
+              onTap: onPickDate,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(
+          width: 112,
+          child: FieldBox(
+            label: 'Time',
+            required: true,
+            error: timeError,
+            child: PickerField(
+              hasError: timeError != null,
+              icon: 'assets/icons/journal_time.svg',
+              value: time,
+              semanticLabel: 'Time',
+              onTap: onPickTime,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Figma: Height. A number field with "cm" after it.
+class HeightField extends StatelessWidget {
+  const HeightField({
+    super.key,
+    required this.controller,
+    this.error,
+    this.helper,
+  });
+
+  final TextEditingController controller;
+  final String? error;
+
+  /// e.g. "Last time: 92 cm" on a new entry.
+  final String? helper;
+
+  @override
+  Widget build(BuildContext context) {
+    return FieldBox(
+      label: 'Height',
+      required: true,
+      error: error,
+      helper: helper,
+      child: JournalTextField(
+        controller: controller,
+        hint: '0',
+        suffix: 'cm',
+        hasError: error != null,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        // Only digits, dots and commas.
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+        ],
+      ),
+    );
+  }
+}
+
 /// Figma: Text input (48 px, optional unit like "cm") and Textarea (at
 /// least 140 px) of the journal form. Red border when [hasError].
 class JournalTextField extends StatelessWidget {

@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -227,6 +226,12 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     if (picked != null) setState(() => _time = picked);
   }
 
+  String? get _lastHeight {
+    final last = widget.detail.latest;
+    if (last == null || _editing) return null;
+    return 'Last time: ${heightText(last.heightCm)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final plant = widget.detail.plant;
@@ -259,8 +264,21 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
           children: [
             if (banner != null) FormErrorBanner(banner),
             const RequiredNote(),
-            _dateAndTime(),
-            _heightField(),
+            DateTimeRow(
+              date: pickerDate(_date),
+              time: timeText(_apiTime),
+              dateError: _errors['date'],
+              timeError: _errors['time'],
+              onPickDate: _pickDate,
+              onPickTime: _pickTime,
+            ),
+            HeightField(
+              controller: _height,
+              error: _errors['height_cm'],
+              // Figma: the last height helps to fill in a new entry. The
+              // edit form does not show it.
+              helper: _lastHeight,
+            ),
             FieldBox(
               label: 'Growth stage',
               error: _errors['stage'],
@@ -346,69 +364,6 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
         const SizedBox(width: 8),
         save,
       ],
-    );
-  }
-
-  Widget _dateAndTime() {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: FieldBox(
-            label: 'Date',
-            required: true,
-            error: _errors['date'],
-            child: PickerField(
-              hasError: _errors.containsKey('date'),
-              icon: 'assets/icons/journal_calendar.svg',
-              value: pickerDate(_date),
-              semanticLabel: 'Date',
-              onTap: _pickDate,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        SizedBox(
-          width: 112,
-          child: FieldBox(
-            label: 'Time',
-            required: true,
-            error: _errors['time'],
-            child: PickerField(
-              hasError: _errors.containsKey('time'),
-              icon: 'assets/icons/journal_time.svg',
-              value: timeText(_apiTime),
-              semanticLabel: 'Time',
-              onTap: _pickTime,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _heightField() {
-    final last = widget.detail.latest;
-    return FieldBox(
-      label: 'Height',
-      required: true,
-      error: _errors['height_cm'],
-      // Figma: the last height helps to fill in a new entry. The edit
-      // form does not show it.
-      helper: last == null || _editing
-          ? null
-          : 'Last time: ${heightText(last.heightCm)}',
-      child: JournalTextField(
-        controller: _height,
-        hint: '0',
-        suffix: 'cm',
-        hasError: _errors.containsKey('height_cm'),
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        // Only digits, dots and commas.
-        inputFormatters: [
-          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-        ],
-      ),
     );
   }
 }
