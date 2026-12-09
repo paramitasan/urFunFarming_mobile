@@ -115,11 +115,15 @@ class CareBestTime {
 class CareWeather {
   final bool available;
   final String error, summary;
+
+  /// The village from the grower's profile, and when BMKG was last read.
+  /// Both can be empty: the card then just leaves them out.
+  final String locationName, fetchedAt;
   final bool rainToday;
   final List<CareSlot> today, later;
   final List<CareBestTime> bestTimes;
-  const CareWeather(this.available, this.error, this.summary, this.rainToday,
-      this.today, this.later, this.bestTimes);
+  const CareWeather(this.available, this.error, this.summary, this.locationName,
+      this.fetchedAt, this.rainToday, this.today, this.later, this.bestTimes);
   factory CareWeather.fromJson(Json j) {
     // The 'today' object is flattened into summary/rainToday/today: no page
     // needs it on its own. With no forecast the endpoint still answers 200,
@@ -129,6 +133,8 @@ class CareWeather {
         j['available'] == true,
         j['error'] as String,
         today['summary'] as String,
+        j['location_name'] as String? ?? '',
+        j['fetched_at'] as String? ?? '',
         today['rain'] == true,
         _slots(today['slots']),
         _slots(j['later']),

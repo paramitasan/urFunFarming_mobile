@@ -49,15 +49,26 @@ const sampleSlot = {
   'description': 'Sunny',
   'good': true
 };
+const laterSlot = {
+  'time': '2026-12-10T06:00:00+07:00',
+  'temp': 25,
+  'rain_mm': 0,
+  'wind_kmh': 4,
+  'kind': 'cloud',
+  'description': 'Cloudy',
+  'good': true
+};
 const sampleWeather = {
   'available': true,
   'error': '',
+  'location_name': 'Tebet',
+  'fetched_at': '2026-12-09T10:53:00+07:00',
   'today': {
     'summary': 'No rain expected today.',
     'rain': false,
     'slots': [sampleSlot]
   },
-  'later': [],
+  'later': [laterSlot],
   'best_times': []
 };
 const sampleSettings = {
@@ -110,7 +121,10 @@ void main() {
     expect(find.text('07:00'), findsOneWidget);
     expect(find.text('30°'), findsOneWidget);
     expect(find.text('No rain expected today.'), findsOneWidget);
-    expect(find.text('Source: BMKG'), findsOneWidget);
+    // The card names the village, when BMKG was read, and BMKG itself
+    expect(find.text('Weather today in Tebet'), findsOneWidget);
+    expect(find.text('Wednesday, 9 December. Updated 10:53. Source: BMKG'),
+        findsOneWidget);
     // Each hour carries its description and the two readings, as on the website
     expect(find.text('Sunny'), findsOneWidget);
     expect(find.text('0.0 mm · 5 km/h'), findsOneWidget);
@@ -131,6 +145,19 @@ void main() {
     // The private note sits under the title, shortened, behind a lock
     expect(find.textContaining('Soak until it drains'), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+  });
+
+  testWidgets('the next days stay folded away until asked for', (tester) async {
+    await tester.pumpWidget(carePage(careApi([])));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Next 1 day'), findsOneWidget);
+    expect(find.text('Thursday, 10 Dec'), findsNothing);
+
+    await tester.tap(find.text('Next 1 day'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thursday, 10 Dec'), findsOneWidget);
+    expect(find.text('Cloudy'), findsOneWidget);
   });
 
   test('a completion target reads as the website names it', () {
@@ -169,7 +196,11 @@ void main() {
     await tester.pumpWidget(carePage(careApi(asked)));
     await tester.pumpAndSettle();
 
+    // The weather card pushes the chips below the fold in the test window.
+    await tester.drag(find.byType(ListView), const Offset(0, -200));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Completed (1)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Completed (1)'));
     await tester.pumpAndSettle();
 

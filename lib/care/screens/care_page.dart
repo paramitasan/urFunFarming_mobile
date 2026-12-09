@@ -182,6 +182,10 @@ class _CarePageState extends State<CarePage> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                      Text('CHECK THE WEATHER, PLAN YOUR CARE',
+                          style: text.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                              letterSpacing: 1.1)),
                       Text('Plant care', style: text.titleLarge),
                       Text('Keep a to-do list for each planting.',
                           style: TextStyle(color: colors.onSurfaceVariant))
@@ -282,22 +286,55 @@ class _CarePageState extends State<CarePage> {
 
 /// Today's three-hour slots, highlighted where they are within the limits,
 /// with the summary line of the website's card underneath.
-class _WeatherCard extends StatelessWidget {
+class _WeatherCard extends StatefulWidget {
   const _WeatherCard(this.pending);
   final Future<CareWeather> pending;
+
+  @override
+  State<_WeatherCard> createState() => _WeatherCardState();
+}
+
+class _WeatherCardState extends State<_WeatherCard> {
+  // The website's card keeps the next days folded away behind a summary.
+  bool showLater = false;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final muted = TextStyle(color: colors.onSurfaceVariant);
+    final pending = widget.pending;
     return careCard(context,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(Icons.wb_sunny_outlined, size: 18, color: colors.onSurface),
-            const SizedBox(width: 8),
-            Text('Weather today',
-                style: Theme.of(context).textTheme.titleMedium)
-          ]),
+          FutureBuilder<CareWeather>(
+              future: pending,
+              builder: (context, snap) {
+                final w = snap.data;
+                final place = w == null || w.locationName.isEmpty
+                    ? ''
+                    : ' in ${w.locationName}';
+                return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Icon(Icons.wb_sunny_outlined,
+                            size: 18, color: colors.onSurface),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: Text('Weather today$place',
+                                style: Theme.of(context).textTheme.titleMedium))
+                      ]),
+                      // Date, when BMKG was last read, and the attribution
+                      // BMKG asks for, the one line the website carries here.
+                      if (w != null && w.available)
+                        Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(weatherMeta(w.fetchedAt),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: colors.onSurfaceVariant)))
+                    ]);
+              }),
           const SizedBox(height: 10),
           FutureBuilder<CareWeather>(
               future: pending,
@@ -329,7 +366,7 @@ class _WeatherCard extends StatelessWidget {
                                   padding: const EdgeInsets.only(right: 8),
                                   child: _Slot(slot))
                           ])),
-                      if (w.summary.isNotEmpty)
+                      if (w.summary.isNotEmpty || w.later.isNotEmpty)
                         Padding(
                             padding: const EdgeInsets.only(top: 10),
                             child: Row(children: [
@@ -340,17 +377,35 @@ class _WeatherCard extends StatelessWidget {
                                   size: 16,
                                   color: colors.onSurfaceVariant),
                               const SizedBox(width: 6),
-                              Expanded(child: Text(w.summary, style: muted))
+                              Expanded(child: Text(w.summary, style: muted)),
+                              if (w.later.isNotEmpty)
+                                TextButton(
+                                    onPressed: () =>
+                                        setState(() => showLater = !showLater),
+                                    child: Text(nextDaysLabel(w.later)))
                             ])),
-                      // BMKG requires attribution wherever its data is shown,
-                      // the same line the website's weather card carries.
-                      Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text('Source: BMKG',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: colors.onSurfaceVariant)))
+                      if (showLater)
+                        for (final day in byDay(w.later))
+                          Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(dayHeading(day.first.time),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelLarge),
+                                    const SizedBox(height: 6),
+                                    SingleChildScrollView(
+                                        scrollDirection: Axis.horizontal,
+                                        child: Row(children: [
+                                          for (final slot in day)
+                                            Padding(
+                                                padding: const EdgeInsets.only(
+                                                    right: 8),
+                                                child: _Slot(slot))
+                                        ]))
+                                  ]))
                     ]);
               })
         ]));
@@ -690,6 +745,67 @@ String targetLine(CareTask task) {
   if (day == null) return '${task.targetDate}$time'; // unexpected shape: as is
   return '${_weekdays[day.weekday - 1]}, ${day.day} '
       '${_months[day.month - 1]}$time';
+}
+
+const _weekdaysLong = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday'
+];
+const _monthsLong = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December'
+];
+
+/// "Friday, 30 October. Updated 10:53. Source: BMKG", the line the website's
+/// weather card carries under its heading. BMKG asks for the attribution
+/// wherever its data is shown, so it stays even without a timestamp.
+String weatherMeta(String fetchedAt) {
+  // Read off the string, never parsed into local time: the server already
+  // sends Jakarta time, the same reason slotTime takes a substring.
+  if (fetchedAt.length < 16) return 'Source: BMKG';
+  final day = DateTime.tryParse(fetchedAt.substring(0, 10));
+  if (day == null) return 'Source: BMKG';
+  return '${_weekdaysLong[day.weekday - 1]}, ${day.day} '
+      '${_monthsLong[day.month - 1]}. '
+      'Updated ${fetchedAt.substring(11, 16)}. Source: BMKG';
+}
+
+/// The later slots in one list per day, in the order they arrived.
+List<List<CareSlot>> byDay(List<CareSlot> slots) {
+  final days = <String, List<CareSlot>>{};
+  for (final slot in slots) {
+    days.putIfAbsent(slot.time.split('T').first, () => []).add(slot);
+  }
+  return days.values.toList();
+}
+
+/// "Next 2 days", the website's wording on the fold-out.
+String nextDaysLabel(List<CareSlot> later) {
+  final n = byDay(later).length;
+  return 'Next $n day${n == 1 ? '' : 's'}';
+}
+
+/// "Wednesday, 10 Dec", the heading over one day of the fold-out.
+String dayHeading(String time) {
+  final day = DateTime.tryParse(time.split('T').first);
+  if (day == null) return time;
+  return '${_weekdaysLong[day.weekday - 1]}, ${day.day} '
+      '${_months[day.month - 1]}';
 }
 
 /// "due today" or "due Tue, 9 Dec", the way the website's delete dialog
