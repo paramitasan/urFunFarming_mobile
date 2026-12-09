@@ -127,7 +127,7 @@ The design was made in Figma first, then built in Flutter. Each module has its o
 
 [Open the Figma file](https://www.figma.com/design/rDovEM0bwhNE0xkgKZhwV4/Farmerzz?node-id=832-265).
 
-Here are three screens from the Figma file for each module. Marketplace and Plant care don't have their own app frames in Figma yet, so their screens come from the mobile layout of the website, which the app follows.
+Here are three screens from the Figma file for each module. Gardens and Plant care are screenshots of the running app. Marketplace doesn't have its own app frames in Figma yet, so its screens come from the mobile layout of the website, which the app follows.
 
 ### Home and profile
 
@@ -141,7 +141,7 @@ Home in the morning, home in the evening, and the profile page.
 
 ### Gardens
 
-My gardens, a garden with its plants, and Explore gardens.
+My gardens, Explore gardens, and the Add garden form, taken from the running app. The lists show "Could not load" because the gardens API wasn't on the live server yet when these were taken.
 
 <p>
   <img src="docs/screenshots/gardens.png" width="250" alt="Gardens 1">
@@ -171,7 +171,7 @@ Marketplace page, harvest listings, and the end of the list.
 
 ### Plant care
 
-Care tasks with today's weather, adding a task, and the next two days forecast.
+Plant care with today's BMKG weather, the task list, and the Add task form, taken from the running app.
 
 <p>
   <img src="docs/screenshots/care.png" width="250" alt="Plant care 1">
