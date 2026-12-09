@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 
 /// Growth stage of an entry, in the order a plant goes through them.
@@ -62,6 +64,15 @@ class EntryPhoto {
 
   final int id;
   final String src;
+}
+
+/// A photo picked on the phone, not sent yet. Only the name and the bytes,
+/// so it works the same on Android and on Chrome.
+class PhotoUpload {
+  const PhotoUpload({required this.name, required this.bytes});
+
+  final String name; // like "tomato.jpg"
+  final Uint8List bytes;
 }
 
 /// One journal entry, as the API sends it.

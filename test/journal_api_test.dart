@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -11,6 +12,19 @@ import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 http.Response reply(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status,
         headers: {'content-type': 'application/json'});
+
+// An entry as the server sends it back after saving.
+const entryReply = {
+  'id': 3,
+  'planting': 7,
+  'date': '2026-10-24',
+  'time': '07:30:00',
+  'height_cm': 92,
+  'stage': 'fruiting',
+  'health': 'healthy',
+  'observation': 'Fruits set.',
+  'photos': [],
+};
 
 const emptyPage = {'count': 0, 'page': 1, 'num_pages': 1, 'results': []};
 
@@ -108,6 +122,75 @@ void main() {
       'observation': 'First leaves.',
       'photo_urls': [],
     });
+  });
+
+  test('with photo files the entry goes as multipart', () async {
+    final sent = <http.Request>[];
+    final api = fakeApi(
+      sent,
+      (_) => reply(entryReply),
+    );
+
+    await api.updateEntry(
+      3,
+      date: DateTime(2026, 10, 24),
+      time: '07:30',
+      heightCm: 92,
+      stage: Stage.fruiting,
+      health: Health.healthy,
+      observation: 'Fruits set.',
+      photoUrls: ['https://a.test/1.jpg', 'https://a.test/2.jpg'],
+      removePhotos: [4, 5],
+      uploads: [
+        PhotoUpload(name: 'leaf.jpg', bytes: Uint8List.fromList([1, 2, 3])),
+        PhotoUpload(name: 'fruit.png', bytes: Uint8List.fromList([4, 5])),
+      ],
+    );
+
+    final request = sent.single;
+    expect(request.method, 'PUT');
+    expect(request.headers['Authorization'], 'Token abc');
+    expect(request.headers['content-type'], startsWith('multipart/form-data'));
+
+    // Every part as "name=value", files as "name:filename".
+    final body = latin1.decode(request.bodyBytes);
+    final parts = [
+      for (final m in RegExp(
+        r'name="([^"]+)"(?:; filename="([^"]+)")?[^\r]*\r\n'
+        r'(?:[^\r]+\r\n)*\r\n([^\r]*)',
+      ).allMatches(body))
+        m[2] == null ? '${m[1]}=${m[3]}' : '${m[1]}:${m[2]}',
+    ];
+    expect(parts, [
+      'date=2026-10-24',
+      'time=07:30',
+      'height_cm=92.0',
+      'stage=fruiting',
+      'health=healthy',
+      'observation=Fruits set.',
+      // A list repeats its name, once per item.
+      'photo_urls=https://a.test/1.jpg',
+      'photo_urls=https://a.test/2.jpg',
+      'remove_photos=4',
+      'remove_photos=5',
+      'photos:leaf.jpg',
+      'photos:fruit.png',
+    ]);
+  });
+
+  test('without photo files the entry is still JSON', () async {
+    final sent = <http.Request>[];
+    final api = fakeApi(sent, (_) => reply(entryReply, 201));
+    await api.createEntry(
+      plantId: 7,
+      date: DateTime(2026, 10, 24),
+      time: '07:30',
+      heightCm: 92,
+      stage: Stage.fruiting,
+      health: Health.healthy,
+      observation: 'Fruits set.',
+    );
+    expect(sent.single.headers['content-type'], startsWith('application/json'));
   });
 
   test('a 403 shows the server message', () async {

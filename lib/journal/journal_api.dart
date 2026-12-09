@@ -68,7 +68,8 @@ class JournalApi {
             : 'The journal is now private.');
   }
 
-  /// Saves a new entry. Throws [FormFailure] when the server turns it down.
+  /// Saves a new entry. [uploads] are photos picked on the phone. Throws
+  /// [FormFailure] when the server turns it down.
   Future<JournalEntry> createEntry({
     required int plantId,
     required DateTime date,
@@ -78,17 +79,24 @@ class JournalApi {
     required Health health,
     required String observation,
     List<String> photoUrls = const [],
+    List<PhotoUpload> uploads = const [],
   }) async {
-    final response = await _authed('POST', '/api/journal/entries/', body: {
-      'planting': plantId,
-      ..._entryBody(date, time, heightCm, stage, health, observation),
-      'photo_urls': photoUrls,
-    });
+    final response = await _authed(
+      'POST',
+      '/api/journal/entries/',
+      body: {
+        'planting': plantId,
+        ..._entryBody(date, time, heightCm, stage, health, observation),
+        'photo_urls': photoUrls,
+      },
+      uploads: uploads,
+    );
     return JournalEntry.fromJson(_json(response));
   }
 
   /// Saves changes to an entry. [removePhotos] are the ids of photos to
-  /// delete. Throws [FormFailure] when the server turns it down.
+  /// delete, [uploads] new photos picked on the phone. Throws
+  /// [FormFailure] when the server turns it down.
   Future<JournalEntry> updateEntry(
     int id, {
     required DateTime date,
@@ -99,12 +107,18 @@ class JournalApi {
     required String observation,
     List<String> photoUrls = const [],
     List<int> removePhotos = const [],
+    List<PhotoUpload> uploads = const [],
   }) async {
-    final response = await _authed('PUT', '/api/journal/entries/$id/', body: {
-      ..._entryBody(date, time, heightCm, stage, health, observation),
-      'photo_urls': photoUrls,
-      'remove_photos': removePhotos,
-    });
+    final response = await _authed(
+      'PUT',
+      '/api/journal/entries/$id/',
+      body: {
+        ..._entryBody(date, time, heightCm, stage, health, observation),
+        'photo_urls': photoUrls,
+        'remove_photos': removePhotos,
+      },
+      uploads: uploads,
+    );
     return JournalEntry.fromJson(_json(response));
   }
 
@@ -139,11 +153,13 @@ class JournalApi {
   // A call with the saved token. A token the server no longer knows is
   // forgotten, so the app shows a visitor again.
   Future<http.Response> _authed(String method, String path,
-      {Json? body, Map<String, dynamic>? query}) async {
+      {Json? body,
+      Map<String, dynamic>? query,
+      List<PhotoUpload> uploads = const []}) async {
     final token = market.session?.token;
     if (token == null) throw const MarketFailure('Log in first.', 401);
-    final response =
-        await _send(method, path, token: token, body: body, query: query);
+    final response = await _send(method, path,
+        token: token, body: body, query: query, uploads: uploads);
     if (response.statusCode == 401) {
       if (market.session?.token == token) market.session = null;
       throw const MarketFailure('Your session has ended. Log in again.', 401);
@@ -152,18 +168,20 @@ class JournalApi {
   }
 
   // query values can be a String or a list of Strings (stage=a&stage=b).
+  // With photo files the body goes as multipart instead of JSON.
   Future<http.Response> _send(String method, String path,
-      {String? token, Json? body, Map<String, dynamic>? query}) async {
-    final url = market.origin.resolve(path);
-    final request = http.Request(
-        method, query == null ? url : url.replace(queryParameters: query))
-      ..followRedirects = false;
+      {String? token,
+      Json? body,
+      Map<String, dynamic>? query,
+      List<PhotoUpload> uploads = const []}) async {
+    var url = market.origin.resolve(path);
+    if (query != null) url = url.replace(queryParameters: query);
+    final request = uploads.isEmpty
+        ? _jsonRequest(method, url, body)
+        : _multipartRequest(method, url, body ?? {}, uploads);
+    request.followRedirects = false;
     request.headers['Accept'] = 'application/json';
     if (token != null) request.headers['Authorization'] = 'Token $token';
-    if (body != null) {
-      request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode(body);
-    }
     try {
       return await market.client
           .send(request)
@@ -175,6 +193,39 @@ class JournalApi {
       throw const MarketFailure(
           'Cannot reach the server. Check the connection and retry.');
     }
+  }
+
+  http.BaseRequest _jsonRequest(String method, Uri url, Json? body) {
+    final request = http.Request(method, url);
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    return request;
+  }
+
+  // Multipart, like a website form with files. Each photo is its own
+  // "photos" part. A list like photo_urls repeats its name once per item:
+  // request.fields is a Map, so it can't hold one name twice, but a part
+  // with no file name is read by Django as a normal field.
+  http.BaseRequest _multipartRequest(
+      String method, Uri url, Json body, List<PhotoUpload> uploads) {
+    final request = http.MultipartRequest(method, url);
+    for (final MapEntry(:key, :value) in body.entries) {
+      if (value is List) {
+        for (final item in value) {
+          request.files.add(http.MultipartFile.fromString(key, '$item'));
+        }
+      } else {
+        request.fields[key] = '$value';
+      }
+    }
+    for (final photo in uploads) {
+      // fromBytes, not fromPath, so it also works on Chrome.
+      request.files.add(http.MultipartFile.fromBytes('photos', photo.bytes,
+          filename: photo.name));
+    }
+    return request;
   }
 
   Object? _decode(http.Response response) {
