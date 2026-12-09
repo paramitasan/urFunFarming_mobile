@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
 import 'package:urfunfarming_mobile/journal/widgets/add_button.dart';
+import 'package:urfunfarming_mobile/journal/widgets/filters_sheet.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_card_skeleton.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
@@ -119,10 +120,7 @@ class _JournalListScreenState extends State<JournalListScreen> {
             JournalSearchField(
               controller: _search,
               onChanged: journal.search,
-              // The filters sheet comes after the Django filters change.
-              onFilters: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Filters are coming soon.')),
-              ),
+              onFilters: () => showFiltersSheet(context),
             ),
             const SizedBox(height: 14),
           ],
