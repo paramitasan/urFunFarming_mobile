@@ -64,6 +64,8 @@ class _ForumPageState extends State<ForumPage> {
   int _ticket = 0; // only the newest request may update the screen
 
   List<ForumTopic>? _topics;
+  Map<String, int> _topicCounts = const {}; // caches post count per topic value
+  int? _allTopicsCount; // caches total post count across all topics
   String? _username;
   bool _wasMember = false;
   bool _fabExtended = true;
@@ -188,6 +190,16 @@ class _ForumPageState extends State<ForumPage> {
   Future<void> _openFilters() async {
     try {
       _topics ??= await widget.api.topics();
+      final topics = _topics!;
+      final results = await Future.wait([
+        widget.api.list(page: 1),
+        for (final t in topics) widget.api.list(topic: t.value, page: 1),
+      ]);
+      _allTopicsCount = results.first.count;
+      _topicCounts = {
+        for (var i = 0; i < topics.length; i++)
+          topics[i].value: results[i + 1].count,
+      };
     } on MarketFailure catch (e) {
       if (mounted) showSnack(context, e.message);
       return;
@@ -201,6 +213,8 @@ class _ForumPageState extends State<ForumPage> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) => _FilterSheet(
         topics: _topics!,
+        topicCounts: _topicCounts,
+        allTopicsCount: _allTopicsCount,
         member: _member,
         initial: _Filters(topic: _topic, show: _show, sort: _sort),
       ),
@@ -525,10 +539,17 @@ class _Filters {
 
 /// Topic and Show take one choice each; Sort is a dropdown.
 class _FilterSheet extends StatefulWidget {
-  const _FilterSheet(
-      {required this.topics, required this.member, required this.initial});
+  const _FilterSheet({
+    required this.topics,
+    required this.topicCounts,
+    this.allTopicsCount,
+    required this.member,
+    required this.initial,
+  });
 
   final List<ForumTopic> topics;
+  final Map<String, int> topicCounts;
+  final int? allTopicsCount;
   final bool member;
   final _Filters initial;
 
@@ -566,10 +587,12 @@ class _FilterSheetState extends State<_FilterSheet> {
           ]),
           const _SheetLabel('Topic'),
           _Option(
-              'All topics', _topic.isEmpty, () => setState(() => _topic = '')),
+              'All topics', _topic.isEmpty, () => setState(() => _topic = ''), count: widget.allTopicsCount,),
           for (final t in widget.topics)
             _Option(t.label, _topic == t.value,
-                () => setState(() => _topic = t.value)),
+                () => setState(() => _topic = t.value),
+                count: widget.topicCounts[t.value]
+            ),
           const Divider(height: 28),
           const _SheetLabel('Show'),
           for (final entry in shows.entries)
@@ -618,11 +641,12 @@ class _SheetLabel extends StatelessWidget {
 }
 
 class _Option extends StatelessWidget {
-  const _Option(this.label, this.selected, this.onTap);
+  const _Option(this.label, this.selected, this.onTap, {this.count});
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final int? count;
 
   @override
   Widget build(BuildContext context) => InkWell(
@@ -637,7 +661,14 @@ class _Option extends StatelessWidget {
                 size: 22,
                 color: selected ? ForumColors.ink : ForumColors.muted),
             const SizedBox(width: 12),
-            Text(label, style: const TextStyle(color: ForumColors.ink)),
+            Expanded(
+              child: Text(label, style: const TextStyle(color: ForumColors.ink)),
+            ),
+            if (count != null)
+              Text(
+                '$count',
+                style: const TextStyle(color: ForumColors.muted, fontSize: 13),
+              ),
           ]),
         ),
       );
