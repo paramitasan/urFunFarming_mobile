@@ -51,12 +51,15 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
     final detail =
         journal.detail?.plant.id == widget.plant.id ? journal.detail : null;
     final bars = MediaQuery.paddingOf(context).bottom;
+    // Figma: Plant detail · couldn't load. Grey header with no menu, no
+    // sort and no + button, only the error card and Try again.
+    final failed = journal.detailStatus == LoadStatus.error;
     return Stack(
       children: [
-        _timeline(journal, detail, bars),
+        _timeline(journal, detail, bars, failed),
         // Figma: New entry (floating), 16 px above the grower tools. Only
         // the owner can add entries, so it waits until we know who that is.
-        if (detail != null && detail.isOwner)
+        if (!failed && detail != null && detail.isOwner)
           Positioned(
             right: 20,
             bottom: bars + 16,
@@ -69,7 +72,12 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
     );
   }
 
-  Widget _timeline(JournalProvider journal, PlantDetail? detail, double bars) {
+  Widget _timeline(
+    JournalProvider journal,
+    PlantDetail? detail,
+    double bars,
+    bool failed,
+  ) {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -80,15 +88,17 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
           StageHeader(
             // The newest entry sets the colour. While loading, the list's
             // latest entry already tells us. No entries: the grey header.
-            stage: detail != null
-                ? detail.latest?.stage
-                : widget.plant.latestEntry?.stage,
+            stage: failed
+                ? null
+                : detail != null
+                    ? detail.latest?.stage
+                    : widget.plant.latestEntry?.stage,
             name: detail?.plant.name ?? widget.plant.name,
             gardenName: detail?.plant.gardenName ?? widget.plant.gardenName,
-            loading: detail == null,
+            loading: !failed && detail == null,
             onBack: () => Navigator.of(context).maybePop(),
             // While loading it shows faded; after that only for the owner.
-            onMenu: detail == null || detail.isOwner
+            onMenu: !failed && (detail == null || detail.isOwner)
                 ? () => _openMenu(detail!)
                 : null,
           ),
@@ -96,7 +106,7 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
           TimelineHeading(
             oldestFirst: _oldestFirst,
             // Hidden once we know there is nothing to sort.
-            onToggle: detail != null && detail.entries.isEmpty
+            onToggle: failed || (detail != null && detail.entries.isEmpty)
                 ? null
                 : () => setState(() => _oldestFirst = !_oldestFirst),
           ),
