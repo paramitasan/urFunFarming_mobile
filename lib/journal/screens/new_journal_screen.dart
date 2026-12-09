@@ -21,7 +21,10 @@ import 'package:urfunfarming_mobile/theme.dart';
 /// starts with its first entry, so the form asks for the plant first,
 /// then the entry. All answers stay here until the last step is saved.
 class NewJournalScreen extends StatefulWidget {
-  const NewJournalScreen({super.key});
+  const NewJournalScreen({super.key, this.pickPhotos = pickFromGallery});
+
+  /// Opens the gallery. Tests give a fake one.
+  final Future<List<PhotoUpload>> Function(int limit) pickPhotos;
 
   @override
   State<NewJournalScreen> createState() => _NewJournalScreenState();
@@ -43,9 +46,11 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
   Stage _stage = Stage.seedling;
   Health _health = Health.healthy;
 
-  // Step 3: what the grower noticed, and photo links.
+  // Step 3: what the grower noticed, photo links and photos picked on
+  // the phone.
   final _observation = TextEditingController();
   final List<String> _photos = [];
+  final List<PhotoUpload> _uploads = [];
 
   // One message per field, keyed like the API, and the banner on top.
   Map<String, String> _errors = {};
@@ -128,7 +133,7 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
       height: _height.text,
       observation: _observation.text,
       plantingDate: _plant!.plantingDate,
-      photoCount: _photos.length,
+      photoCount: _photos.length + _uploads.length,
     );
     return {
       for (final MapEntry(:key, :value) in all.entries)
@@ -186,6 +191,7 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
         health: _health,
         observation: _observation.text,
         photoUrls: _photos,
+        uploads: _uploads,
       );
     } on FormFailure catch (e) {
       // The entry was not saved, so the visibility is not sent either.
@@ -384,6 +390,10 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
         error: _errors['photo_urls'],
         onAdd: (link) => setState(() => _photos.add(link)),
         onRemove: (index) => setState(() => _photos.removeAt(index)),
+        uploads: _uploads,
+        onPick: (photos) => setState(() => _uploads.addAll(photos)),
+        onRemoveUpload: (index) => setState(() => _uploads.removeAt(index)),
+        pickPhotos: widget.pickPhotos,
       ),
     ];
   }

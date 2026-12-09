@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,7 +8,10 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:urfunfarming_mobile/journal/journal_api.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
+import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/screens/journal_list_screen.dart';
+import 'package:urfunfarming_mobile/journal/screens/new_journal_screen.dart';
+import 'package:urfunfarming_mobile/journal/validation.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 
 http.Response reply(Object body, [int status = 200]) =>
@@ -46,11 +50,14 @@ Map<String, Object?> plantJson(int id, String name, String garden) => {
 
 /// The journal list with a fake server, then the New journal form opened
 /// from its + button. [server] answers the saves; every request it gets
-/// lands in the returned list.
+/// lands in the returned list. With [pick], the form is opened with that
+/// fake gallery instead, since the + button can't take one.
 Future<List<http.Request>> openNewJournal(
   WidgetTester tester, {
   Future<http.Response> Function(http.Request)? server,
+  Future<List<PhotoUpload>> Function(int limit)? pick,
 }) async {
+  final journal = GlobalKey<NavigatorState>();
   final sent = <http.Request>[];
   final api = MarketApi(
     Uri.parse('https://example.test'),
@@ -88,6 +95,7 @@ Future<List<http.Request>> openNewJournal(
       child: MaterialApp(
         home: Scaffold(
           body: Navigator(
+            key: journal,
             onGenerateRoute: (_) => MaterialPageRoute<void>(
               builder: (_) => const JournalListScreen(),
             ),
@@ -97,7 +105,15 @@ Future<List<http.Request>> openNewJournal(
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.byTooltip('New journal').first);
+  if (pick == null) {
+    await tester.tap(find.byTooltip('New journal').first);
+  } else {
+    journal.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => NewJournalScreen(pickPhotos: pick),
+      ),
+    );
+  }
   await tester.pumpAndSettle();
   return sent;
 }
@@ -264,6 +280,35 @@ void main() {
     expect(find.text('Journal saved.'), findsOneWidget);
     expect(find.text('What did you notice?'), findsNothing);
     expect(find.text('Bok choy'), findsWidgets);
+  });
+
+  testWidgets('photos picked in step 3 are sent with the entry',
+      (tester) async {
+    final sent = await openNewJournal(
+      tester,
+      server: (request) async => request.url.path.endsWith('/visibility/')
+          ? reply({'is_public': true, 'message': 'Bok choy is now public.'})
+          : reply(entryJson, 201),
+      pick: (limit) async => [
+        PhotoUpload(name: 'sprout.jpg', bytes: Uint8List(3)),
+        PhotoUpload(name: 'sprout.gif', bytes: Uint8List(3)),
+      ],
+    );
+    await goToStepThree(tester);
+    await tapButton(tester, 'Choose files');
+
+    // The GIF is left out, the JPG becomes a tile.
+    expect(find.text(photoFileProblem), findsOneWidget);
+    expect(find.text('Add photos'), findsNothing);
+    await saveWith(tester, 'First leaves.');
+
+    expect(sent[0].url.path, '/api/journal/entries/');
+    expect(sent[0].headers['content-type'], startsWith('multipart/form-data'));
+    final body = latin1.decode(sent[0].bodyBytes);
+    expect(body, contains('name="photos"; filename="sprout.jpg"'));
+    expect(body, contains('name="planting"\r\n\r\n2'));
+    // Then the visibility, as before.
+    expect(sent[1].url.path, '/api/journal/plants/2/visibility/');
   });
 
   testWidgets('a server error on the height goes back to step 2',

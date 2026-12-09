@@ -53,9 +53,9 @@ class PhotosField extends StatefulWidget {
     required this.links,
     required this.onAdd,
     required this.onRemove,
-    this.uploads = const [],
-    this.onPick,
-    this.onRemoveUpload,
+    required this.uploads,
+    required this.onPick,
+    required this.onRemoveUpload,
     this.pickPhotos = pickFromGallery,
     this.error,
   });
@@ -66,8 +66,8 @@ class PhotosField extends StatefulWidget {
 
   /// Photos picked on the phone, shown after the links.
   final List<PhotoUpload> uploads;
-  final ValueChanged<List<PhotoUpload>>? onPick;
-  final ValueChanged<int>? onRemoveUpload;
+  final ValueChanged<List<PhotoUpload>> onPick;
+  final ValueChanged<int> onRemoveUpload;
 
   /// Opens the gallery. Tests give a fake one.
   final Future<List<PhotoUpload>> Function(int limit) pickPhotos;
@@ -96,8 +96,6 @@ class _PhotosFieldState extends State<PhotosField> {
     final messenger = ScaffoldMessenger.of(context);
     void say(String text) =>
         messenger.showSnackBar(SnackBar(content: Text(text)));
-    final onPick = widget.onPick;
-    if (onPick == null) return say('Photo upload is coming soon.');
     final left = maxPhotos - _count;
     if (left <= 0) return say('You can add up to $maxPhotos photos.');
 
@@ -117,7 +115,7 @@ class _PhotosFieldState extends State<PhotosField> {
     } else if (fits.length < ok.length) {
       say('You can add up to $maxPhotos photos.');
     }
-    if (fits.isNotEmpty) onPick(fits);
+    if (fits.isNotEmpty) widget.onPick(fits);
   }
 
   Future<void> _addLink() async {
@@ -217,7 +215,7 @@ class _PhotosFieldState extends State<PhotosField> {
               for (final (i, upload) in uploads.indexed)
                 _PhotoTile(
                   number: links.length + i + 1,
-                  onRemove: () => widget.onRemoveUpload?.call(i),
+                  onRemove: () => widget.onRemoveUpload(i),
                   photo: Semantics(
                     image: true,
                     label: 'Photo ${links.length + i + 1}',
