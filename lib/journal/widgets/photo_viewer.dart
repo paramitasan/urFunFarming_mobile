@@ -10,6 +10,10 @@ import 'package:urfunfarming_mobile/journal/models.dart';
 // Figma: Scrim, #0C1C14 at 92%, over the whole app.
 const _scrim = Color(0xEB0C1C14);
 
+/// The Hero tag of photo [index] of entry [entryId]. The entry id keeps two
+/// entries with a "photo 1" from sharing a tag.
+String photoHeroTag(int entryId, int index) => 'journal-photo-$entryId-$index';
+
 /// Opens the photos of [entry] full screen, starting at photo [start].
 /// It goes over the app's bars too, like Figma.
 Future<void> showPhotoViewer(
@@ -110,6 +114,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
                                       setState(() => _index = i),
                                   itemBuilder: (_, i) => _Photo(
                                     src: photos[i].src,
+                                    heroTag: photoHeroTag(widget.entry.id, i),
                                     label: 'Photo ${i + 1}',
                                     onZoom: (zoomed) =>
                                         setState(() => _zoomed = zoomed),
@@ -249,9 +254,15 @@ class _PhotoViewerState extends State<PhotoViewer> {
 /// A link that fails shows the broken photo card instead of crashing.
 /// Pinch with two fingers to zoom, double tap to go back to normal.
 class _Photo extends StatefulWidget {
-  const _Photo({required this.src, required this.label, required this.onZoom});
+  const _Photo({
+    required this.src,
+    required this.heroTag,
+    required this.label,
+    required this.onZoom,
+  });
 
   final String src;
+  final String heroTag;
   final String label;
 
   /// Tells the viewer when the photo is zoomed in or back to normal.
@@ -293,17 +304,22 @@ class _PhotoState extends State<_Photo> {
         transformationController: _zoom,
         minScale: 1,
         maxScale: 4,
-        child: Semantics(
-          image: true,
-          label: widget.label,
-          child: Image.network(
-            widget.src,
-            fit: BoxFit.contain,
-            width: double.infinity,
-            height: double.infinity,
-            loadingBuilder: (context, child, progress) =>
-                progress == null ? child : _Placeholder(widget.label),
-            errorBuilder: (context, error, stack) => const _Broken(),
+        // Same tag as the tile, so the photo grows out of it when it
+        // opens and shrinks back when it closes.
+        child: Hero(
+          tag: widget.heroTag,
+          child: Semantics(
+            image: true,
+            label: widget.label,
+            child: Image.network(
+              widget.src,
+              fit: BoxFit.contain,
+              width: double.infinity,
+              height: double.infinity,
+              loadingBuilder: (context, child, progress) =>
+                  progress == null ? child : _Placeholder(widget.label),
+              errorBuilder: (context, error, stack) => const _Broken(),
+            ),
           ),
         ),
       ),

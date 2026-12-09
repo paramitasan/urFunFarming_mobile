@@ -7,6 +7,7 @@ import 'package:urfunfarming_mobile/journal/journal_colors.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_tags.dart';
 import 'package:urfunfarming_mobile/journal/widgets/photo_slot.dart';
+import 'package:urfunfarming_mobile/journal/widgets/photo_viewer.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
 /// Figma: Mobile / Timeline entry. One entry on a plant's timeline: a
@@ -81,9 +82,12 @@ class EntryCard extends StatelessWidget {
                           if (i > 0) const SizedBox(width: 6),
                           GestureDetector(
                             onTap: onPhoto == null ? null : () => onPhoto!(i),
-                            child: PhotoSlot(
-                              src: photo.src,
-                              label: 'Photo ${i + 1}',
+                            child: Hero(
+                              tag: photoHeroTag(entry.id, i),
+                              child: PhotoSlot(
+                                src: photo.src,
+                                label: 'Photo ${i + 1}',
+                              ),
                             ),
                           ),
                         ],

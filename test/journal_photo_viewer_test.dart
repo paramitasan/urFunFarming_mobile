@@ -9,6 +9,8 @@ import 'package:urfunfarming_mobile/journal/journal_api.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/screens/plant_detail_screen.dart';
+import 'package:urfunfarming_mobile/journal/widgets/photo_slot.dart';
+import 'package:urfunfarming_mobile/journal/widgets/photo_viewer.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 
 final entryJson = {
@@ -66,7 +68,15 @@ Future<void> openTimeline(WidgetTester tester) async {
     ChangeNotifierProvider(
       create: (_) => JournalProvider(JournalApi(api)),
       child: MaterialApp(
-        home: Scaffold(body: PlantDetailScreen(plant: plant)),
+        // Like the app: the plant page sits in the journal's own
+        // Navigator, the viewer opens over everything.
+        home: Scaffold(
+          body: Navigator(
+            onGenerateRoute: (_) => MaterialPageRoute<void>(
+              builder: (_) => PlantDetailScreen(plant: plant),
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -89,6 +99,43 @@ void main() {
       findsOneWidget,
     );
     semantics.dispose();
+  });
+
+  testWidgets('the photo flies from its tile into the viewer and back',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openTimeline(tester);
+    final tag = find.byWidgetPredicate(
+      (widget) => widget is Hero && widget.tag == photoHeroTag(3, 1),
+    );
+    expect(tag, findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Photo 2'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150)); // mid flight
+    expect(tester.takeException(), isNull);
+    // While the photo flies, its tile is an empty space.
+    expect(
+      find.descendant(of: tag.first, matching: find.byType(PhotoSlot)),
+      findsNothing,
+    );
+    await tester.pumpAndSettle();
+
+    // The tile and the big photo share the tag.
+    expect(tag, findsNWidgets(2));
+
+    await tester.tap(find.bySemanticsLabel('Close'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(tag, findsOneWidget);
+    semantics.dispose();
+  });
+
+  test('two entries never share a photo tag', () {
+    expect(photoHeroTag(3, 0), isNot(photoHeroTag(4, 0)));
+    expect(photoHeroTag(3, 0), isNot(photoHeroTag(3, 1)));
   });
 
   testWidgets('swiping shows the next photo, X closes', (tester) async {
