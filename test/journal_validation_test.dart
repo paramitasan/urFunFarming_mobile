@@ -4,8 +4,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/validation.dart';
 
+/// An entry from the server at [date] and [time].
+JournalEntry entryAt(DateTime date, String time) => JournalEntry.fromJson({
+      'id': 1,
+      'planting': 7,
+      'date': '${date.year}-${'${date.month}'.padLeft(2, '0')}-'
+          '${'${date.day}'.padLeft(2, '0')}',
+      'time': '$time:00',
+      'height_cm': 10,
+      'stage': 'seedling',
+      'health': 'healthy',
+      'observation': 'x',
+      'photos': [],
+    });
+
 void main() {
-  final planted = DateTime(2026, 9, 1);
   final today = DateTime(2026, 12, 8);
 
   Map<String, String> check({
@@ -14,13 +27,18 @@ void main() {
     String height = '92',
     String observation = 'New flowers.',
     int photoCount = 0,
+    JournalEntry? earliest,
+    JournalEntry? latest,
+    bool editing = false,
   }) =>
       validateEntry(
         date: date ?? DateTime(2026, 10, 24),
         time: time,
         height: height,
         observation: observation,
-        plantingDate: planted,
+        earliest: earliest,
+        latest: latest,
+        editing: editing,
         photoCount: photoCount,
         today: today,
       );
@@ -36,14 +54,63 @@ void main() {
     expect(errors['time'], 'Please pick a time.');
   });
 
-  test('date cannot be in the future or before planting', () {
+  test(
+      'date cannot be in the future, but the first entry can be any past '
+      'date', () {
     expect(check(date: DateTime(2026, 12, 9))['date'],
         "The date can't be in the future.");
-    expect(check(date: DateTime(2026, 8, 31))['date'],
-        contains('before the planting date'));
-    // Today and the planting day itself are fine.
     expect(check(date: today), isEmpty);
-    expect(check(date: planted), isEmpty);
+    // No planting date rule anymore: years back is fine.
+    expect(check(date: DateTime(2020, 1, 1)), isEmpty);
+  });
+
+  test('a new entry cannot be before the latest entry', () {
+    final latest = entryAt(DateTime(2026, 12, 5), '07:15');
+    String? dateError(DateTime date, String time) =>
+        check(date: date, time: time, earliest: latest)['date'];
+
+    expect(dateError(DateTime(2026, 12, 4), '23:00'),
+        "This entry can't be before the latest entry (5 Dec 2026, 07:15).");
+    // Same day: the time decides.
+    expect(dateError(DateTime(2026, 12, 5), '07:14'), isNotNull);
+    expect(dateError(DateTime(2026, 12, 5), '07:15'), isNull);
+    expect(dateError(DateTime(2026, 12, 6), '06:00'), isNull);
+  });
+
+  test('an edited entry stays between the entries before and after it', () {
+    final before = entryAt(DateTime(2026, 10, 6), '08:00');
+    final after = entryAt(DateTime(2026, 10, 24), '07:30');
+    String? dateError(DateTime date, String time) => check(
+          date: date,
+          time: time,
+          earliest: before,
+          latest: after,
+          editing: true,
+        )['date'];
+
+    expect(dateError(DateTime(2026, 10, 6), '07:59'),
+        "This entry can't be before the entry before it (6 Oct 2026, 08:00).");
+    expect(dateError(DateTime(2026, 10, 24), '07:31'),
+        "This entry can't be after the entry after it (24 Oct 2026, 07:30).");
+    expect(dateError(DateTime(2026, 10, 6), '08:00'), isNull);
+    expect(dateError(DateTime(2026, 10, 24), '07:30'), isNull);
+    expect(dateError(DateTime(2026, 10, 15), '12:00'), isNull);
+  });
+
+  test('the date picker opens only the days that can work', () {
+    final earliest = entryAt(DateTime(2026, 10, 6), '08:00');
+    final latest = entryAt(DateTime(2026, 10, 24), '07:30');
+    bool open(DateTime day) =>
+        dayAllowed(day, earliest: earliest, latest: latest, today: today);
+
+    expect(open(DateTime(2026, 10, 5)), isFalse);
+    // The limit days stay open; the time is checked after.
+    expect(open(DateTime(2026, 10, 6)), isTrue);
+    expect(open(DateTime(2026, 10, 24)), isTrue);
+    expect(open(DateTime(2026, 10, 25)), isFalse);
+    // No limits: every day up to today.
+    expect(dayAllowed(DateTime(2019, 1, 1), today: today), isTrue);
+    expect(dayAllowed(DateTime(2026, 12, 9), today: today), isFalse);
   });
 
   test('height must be a number, 0 or more', () {

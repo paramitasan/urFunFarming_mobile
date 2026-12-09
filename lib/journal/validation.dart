@@ -17,30 +17,44 @@ double? parseHeight(String text) =>
 /// Checks an entry form with the website's rules before it is sent.
 /// Returns one message per field that has a problem, keyed like the API
 /// (date, time, height_cm, observation, photo_urls). Empty means it is ok.
+///
+/// Entries stay in order, same as the server: the entry can't be before
+/// [earliest] or after [latest] (date and time together). A new entry
+/// gets the plant's latest entry as [earliest]; an edited one its two
+/// neighbours, with [editing] true. The first entry has no limit.
 Map<String, String> validateEntry({
   required DateTime? date,
   required String? time,
   required String height,
   required String observation,
-  required DateTime plantingDate,
+  JournalEntry? earliest,
+  JournalEntry? latest,
+  bool editing = false,
   int photoCount = 0,
   DateTime? today,
 }) {
   final errors = <String, String>{};
 
+  if (time == null || time.isEmpty) errors['time'] = 'Please pick a time.';
+
   if (date == null) {
     errors['date'] = 'Please pick a date.';
-  } else {
-    final day = _day(date);
-    if (day.isAfter(_day(today ?? jakartaDate()))) {
-      errors['date'] = "The date can't be in the future.";
-    } else if (day.isBefore(_day(plantingDate))) {
-      errors['date'] = "The date can't be before the planting date "
-          '(${longDate(plantingDate)}).';
+  } else if (_day(date).isAfter(_day(today ?? jakartaDate()))) {
+    errors['date'] = "The date can't be in the future.";
+  } else if (time != null && time.isNotEmpty) {
+    final at = _moment(date, time);
+    if (earliest != null &&
+        at.isBefore(_moment(earliest.date, earliest.time))) {
+      errors['date'] = editing
+          ? "This entry can't be before the entry before it "
+              '(${_when(earliest)}).'
+          : "This entry can't be before the latest entry (${_when(earliest)}).";
+    } else if (latest != null &&
+        at.isAfter(_moment(latest.date, latest.time))) {
+      errors['date'] =
+          "This entry can't be after the entry after it (${_when(latest)}).";
     }
   }
-
-  if (time == null || time.isEmpty) errors['time'] = 'Please pick a time.';
 
   final cm = parseHeight(height);
   if (height.trim().isEmpty) {
@@ -92,5 +106,31 @@ String? photoLinkError(String link) {
   return null;
 }
 
+/// True when [day] can be picked in the date picker: not in the future,
+/// and not outside the days of [earliest] and [latest]. On those days
+/// themselves the time decides, so they stay open.
+bool dayAllowed(
+  DateTime day, {
+  JournalEntry? earliest,
+  JournalEntry? latest,
+  DateTime? today,
+}) {
+  final d = _day(day);
+  return !d.isAfter(_day(today ?? jakartaDate())) &&
+      (earliest == null || !d.isBefore(_day(earliest.date))) &&
+      (latest == null || !d.isAfter(_day(latest.date)));
+}
+
 // Only the day counts, not the hour or the time zone.
 DateTime _day(DateTime date) => DateTime.utc(date.year, date.month, date.day);
+
+// The day plus the time ("07:30" or "07:30:00"), to compare two entries.
+DateTime _moment(DateTime date, String time) {
+  final [hour, minute, ...] = time.split(':');
+  return DateTime.utc(
+      date.year, date.month, date.day, int.parse(hour), int.parse(minute));
+}
+
+// Like the server's messages: "5 Dec 2026, 07:15".
+String _when(JournalEntry entry) =>
+    '${longDate(entry.date)}, ${entry.time.substring(0, 5)}';

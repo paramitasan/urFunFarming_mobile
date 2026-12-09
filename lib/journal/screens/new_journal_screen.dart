@@ -132,7 +132,6 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
       time: _apiTime,
       height: _height.text,
       observation: _observation.text,
-      plantingDate: _plant!.plantingDate,
       photoCount: _photos.length + _uploads.length,
     );
     return {

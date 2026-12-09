@@ -112,7 +112,6 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
       time: _apiTime,
       height: _height.text,
       observation: _observation.text,
-      plantingDate: widget.detail.plant.plantingDate,
       photoCount: _kept.length + _photos.length + _uploads.length,
     );
     if (errors.isNotEmpty) {
