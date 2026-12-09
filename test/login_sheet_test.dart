@@ -40,7 +40,13 @@ MarketApi fakeApi({MarketSession? session}) =>
         case '/api/auth/me/':
           return reply(user);
         default:
-          return reply({'count': 0, 'page': 1, 'pages': 1, 'results': []});
+          return reply({
+            'count': 0,
+            'page': 1,
+            'pages': 1,
+            'num_pages': 1,
+            'results': []
+          });
       }
     }), session: session);
 

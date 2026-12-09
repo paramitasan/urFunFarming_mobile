@@ -107,6 +107,7 @@ class FakeServer {
               'count': listings,
               'page': 1,
               'pages': 1,
+              'num_pages': 1,
               'results': [for (var i = 1; i <= listings; i++) harvest(i)],
             });
         }
