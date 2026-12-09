@@ -108,14 +108,28 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
     });
   }
 
+  // The chosen plant's latest entry, when the journal list already has
+  // it, so the new entry can't go before it. My plants doesn't send it,
+  // so for a plant not on the list the server does the check.
+  JournalEntry? get _latestEntry {
+    final id = _plant?.id;
+    final plants = context.read<JournalProvider>().plants;
+    return plants.where((plant) => plant.id == id).firstOrNull?.latestEntry;
+  }
+
   Future<void> _pickDate() async {
-    final planted = _plant!.plantingDate;
+    final earliest = _latestEntry;
+    final first = earliest?.date ?? DateTime(1900);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date.isBefore(planted) ? planted : _date,
-      // Like the website: not before planting, not later than today.
-      firstDate: planted,
+      initialDate: _date,
+      // Not later than today, and the days before the latest entry are
+      // greyed out. On its day the time is checked with Next.
+      firstDate: _date.isBefore(first) ? _date : first,
       lastDate: jakartaDate(),
+      selectableDayPredicate: (day) =>
+          DateUtils.isSameDay(day, _date) ||
+          dayAllowed(day, earliest: earliest),
     );
     if (picked != null) setState(() => _date = picked);
   }
@@ -132,6 +146,7 @@ class _NewJournalScreenState extends State<NewJournalScreen> {
       time: _apiTime,
       height: _height.text,
       observation: _observation.text,
+      earliest: _latestEntry,
       photoCount: _photos.length + _uploads.length,
     );
     return {

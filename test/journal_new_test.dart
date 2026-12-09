@@ -56,6 +56,7 @@ Future<List<http.Request>> openNewJournal(
   WidgetTester tester, {
   Future<http.Response> Function(http.Request)? server,
   Future<List<PhotoUpload>> Function(int limit)? pick,
+  List<Object> journals = const [],
 }) async {
   final journal = GlobalKey<NavigatorState>();
   final sent = <http.Request>[];
@@ -80,7 +81,12 @@ Future<List<http.Request>> openNewJournal(
           ],
         });
       }
-      return reply({'count': 0, 'page': 1, 'num_pages': 1, 'results': []});
+      return reply({
+        'count': journals.length,
+        'page': 1,
+        'num_pages': 1,
+        'results': journals,
+      });
     }),
     session: const MarketSession('abc', 'Idris', true),
   );
@@ -224,6 +230,37 @@ void main() {
     );
     expect(find.text('Please enter the height in cm.'), findsOneWidget);
     expect(find.text('Step 2 of 3'), findsOneWidget);
+  });
+
+  testWidgets("step 2 stops a date before the plant's latest entry",
+      (tester) async {
+    // Bok choy is on the journal list with an entry far ahead (an old
+    // typo), so today is before it.
+    final sent = await openNewJournal(
+      tester,
+      journals: [
+        {
+          ...plantJson(2, 'Bok choy', 'Balcony Pots'),
+          'entry_count': 1,
+          'latest_entry': {
+            ...entryJson,
+            'date': '2099-12-31',
+            'time': '07:30:00',
+          },
+        },
+      ],
+    );
+    await goToStepTwo(tester);
+    await tester.enterText(find.byType(TextField), '12');
+    await tapButton(tester, 'Next');
+
+    expect(
+      find.text("This entry can't be before the latest entry "
+          '(31 Dec 2099, 07:30).'),
+      findsOneWidget,
+    );
+    expect(find.text('How is it doing?'), findsOneWidget);
+    expect(sent, isEmpty);
   });
 
   testWidgets('Back keeps the answers of step 1', (tester) async {
