@@ -52,6 +52,16 @@ class PhotoViewer extends StatefulWidget {
 class _PhotoViewerState extends State<PhotoViewer> {
   late final _pages = PageController(initialPage: widget.start);
   late int _index = widget.start;
+  var _zoomed = false;
+  var _fingers = 0;
+
+  // Zoomed in, or two fingers down for a pinch: dragging moves inside the
+  // photo, so the pages and swipe down stop listening.
+  bool get _locked => _zoomed || _fingers > 1;
+
+  void _swipedDown(DragEndDetails details) {
+    if ((details.primaryVelocity ?? 0) > 300) Navigator.of(context).pop();
+  }
 
   @override
   void dispose() {
@@ -82,29 +92,49 @@ class _PhotoViewerState extends State<PhotoViewer> {
                     children: [
                       SizedBox(
                         height: height,
-                        child: Stack(
-                          children: [
-                            PageView.builder(
-                              controller: _pages,
-                              itemCount: photos.length,
-                              onPageChanged: (i) => setState(() => _index = i),
-                              itemBuilder: (_, i) => _Photo(
-                                src: photos[i].src,
-                                label: 'Photo ${i + 1}',
-                              ),
+                        child: Listener(
+                          onPointerDown: (_) => setState(() => _fingers++),
+                          onPointerUp: (_) => setState(() => _fingers--),
+                          onPointerCancel: (_) => setState(() => _fingers--),
+                          child: GestureDetector(
+                            onVerticalDragEnd: _locked ? null : _swipedDown,
+                            child: Stack(
+                              children: [
+                                PageView.builder(
+                                  controller: _pages,
+                                  physics: _locked
+                                      ? const NeverScrollableScrollPhysics()
+                                      : null,
+                                  itemCount: photos.length,
+                                  onPageChanged: (i) =>
+                                      setState(() => _index = i),
+                                  itemBuilder: (_, i) => _Photo(
+                                    src: photos[i].src,
+                                    label: 'Photo ${i + 1}',
+                                    onZoom: (zoomed) =>
+                                        setState(() => _zoomed = zoomed),
+                                  ),
+                                ),
+                                _caption(photos.length),
+                              ],
                             ),
-                            _caption(photos.length),
-                          ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 22),
-                      _Dots(count: photos.length, current: _index),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Swipe for more photos · swipe down to close',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Color(0x8CFFFFFF), // white at 55%
+                      _fadeWhenZoomed(
+                        Column(
+                          children: [
+                            _Dots(count: photos.length, current: _index),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'Swipe for more photos · swipe down to close',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0x8CFFFFFF), // white at 55%
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -125,6 +155,15 @@ class _PhotoViewerState extends State<PhotoViewer> {
     );
   }
 
+  /// Figma: the info hides while zoomed in, so the whole photo shows.
+  Widget _fadeWhenZoomed(Widget child) {
+    return AnimatedOpacity(
+      opacity: _zoomed ? 0 : 1,
+      duration: const Duration(milliseconds: 200),
+      child: child,
+    );
+  }
+
   /// Figma: Caption fade, Caption and Counter, at the photo's bottom.
   Widget _caption(int count) {
     final entry = widget.entry;
@@ -133,7 +172,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
       right: 0,
       bottom: 0,
       // The photo can still be swiped through the caption.
-      child: IgnorePointer(
+      child: _fadeWhenZoomed(IgnorePointer(
         child: Container(
           height: 150,
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -201,32 +240,72 @@ class _PhotoViewerState extends State<PhotoViewer> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }
 
 /// One photo from its link. While it loads: Figma's camera and "Photo n".
 /// A link that fails shows the broken photo card instead of crashing.
-class _Photo extends StatelessWidget {
-  const _Photo({required this.src, required this.label});
+/// Pinch with two fingers to zoom, double tap to go back to normal.
+class _Photo extends StatefulWidget {
+  const _Photo({required this.src, required this.label, required this.onZoom});
 
   final String src;
   final String label;
 
+  /// Tells the viewer when the photo is zoomed in or back to normal.
+  final ValueChanged<bool> onZoom;
+
+  @override
+  State<_Photo> createState() => _PhotoState();
+}
+
+class _PhotoState extends State<_Photo> {
+  final _zoom = TransformationController();
+  var _zoomed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _zoom.addListener(_checkZoom);
+  }
+
+  @override
+  void dispose() {
+    _zoom.dispose();
+    super.dispose();
+  }
+
+  void _checkZoom() {
+    // A little over 1 so a tiny pinch doesn't count as zoomed.
+    final zoomed = _zoom.value.getMaxScaleOnAxis() > 1.01;
+    if (zoomed == _zoomed) return;
+    setState(() => _zoomed = zoomed);
+    widget.onZoom(zoomed);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      image: true,
-      label: label,
-      child: Image.network(
-        src,
-        fit: BoxFit.contain,
-        width: double.infinity,
-        height: double.infinity,
-        loadingBuilder: (context, child, progress) =>
-            progress == null ? child : _Placeholder(label),
-        errorBuilder: (context, error, stack) => const _Broken(),
+    return GestureDetector(
+      onDoubleTap: _zoomed ? () => _zoom.value = Matrix4.identity() : null,
+      child: InteractiveViewer(
+        transformationController: _zoom,
+        minScale: 1,
+        maxScale: 4,
+        child: Semantics(
+          image: true,
+          label: widget.label,
+          child: Image.network(
+            widget.src,
+            fit: BoxFit.contain,
+            width: double.infinity,
+            height: double.infinity,
+            loadingBuilder: (context, child, progress) =>
+                progress == null ? child : _Placeholder(widget.label),
+            errorBuilder: (context, error, stack) => const _Broken(),
+          ),
+        ),
       ),
     );
   }

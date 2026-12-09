@@ -108,6 +108,64 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('zoomed in, a swipe moves inside the photo, double tap resets',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openTimeline(tester);
+    await tester.tap(find.bySemanticsLabel('Photo 1'));
+    await tester.pumpAndSettle();
+
+    // Pinch: two fingers moving apart.
+    final center = tester.getCenter(find.byType(PageView));
+    final left = await tester.startGesture(center - const Offset(20, 0));
+    final right = await tester.startGesture(center + const Offset(20, 0));
+    await tester.pump();
+    for (var i = 0; i < 5; i++) {
+      await left.moveBy(const Offset(-15, 0));
+      await right.moveBy(const Offset(15, 0));
+      await tester.pump();
+    }
+    await left.up();
+    await right.up();
+    await tester.pumpAndSettle();
+
+    // The info fades out while zoomed.
+    final caption = find.ancestor(
+      of: find.text('1 / 3'),
+      matching: find.byType(AnimatedOpacity),
+    );
+    expect(tester.widget<AnimatedOpacity>(caption).opacity, 0);
+
+    // A swipe pans the photo, it doesn't go to photo 2.
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 3'), findsOneWidget);
+
+    // Double tap: back to normal, and swiping works again.
+    await tester.tap(find.byType(PageView));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byType(PageView));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AnimatedOpacity>(caption).opacity, 1);
+
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 3'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('swiping down closes the viewer', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openTimeline(tester);
+    await tester.tap(find.bySemanticsLabel('Photo 1'));
+    await tester.pumpAndSettle();
+
+    await tester.fling(find.byType(PageView), const Offset(0, 300), 1000);
+    await tester.pumpAndSettle();
+    expect(find.byType(PageView), findsNothing);
+    semantics.dispose();
+  });
+
   testWidgets('a link that fails shows the broken photo, not a crash',
       (tester) async {
     final semantics = tester.ensureSemantics();
