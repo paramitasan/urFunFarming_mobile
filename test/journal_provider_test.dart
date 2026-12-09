@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:urfunfarming_mobile/journal/journal_api.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
+import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 
 http.Response reply(Object body, [int status = 200]) =>
@@ -116,6 +117,41 @@ void main() {
     await old;
 
     expect([for (final p in journal.plants) p.name], ['Basil']);
+  });
+
+  test('apply sends the filters from page 1 and keeps the counts', () async {
+    final sent = <http.Request>[];
+    final journal = fakeProvider((request) async {
+      sent.add(request);
+      return reply({
+        ...listPage(['Rosella']),
+        'counts': {
+          'stage': {'flowering': 5, 'fruiting': 2},
+          'health': {'healthy': 12},
+        },
+      });
+    });
+    journal.page = 3;
+
+    await journal.applyFilters(
+      plant: 4,
+      stages: {Stage.fruiting, Stage.flowering},
+      healths: {Health.healthy},
+      sort: JournalSort.tallest,
+    );
+
+    expect(sent.single.url.queryParametersAll, {
+      'plant': ['4'],
+      // Always in the enum's order, whatever order they were ticked in.
+      'stage': ['flowering', 'fruiting'],
+      'health': ['healthy'],
+      'sort': ['tallest'],
+      'page': ['1'],
+    });
+    expect(journal.stageCounts[Stage.flowering], 5);
+    // A stage the server left out counts as 0.
+    expect(journal.stageCounts[Stage.seedling], 0);
+    expect(journal.healthCounts[Health.healthy], 12);
   });
 
   test('deleting the last entry leaves an empty timeline', () async {

@@ -36,6 +36,20 @@ enum Health {
       values.firstWhere((h) => h.name == value, orElse: () => healthy);
 }
 
+/// How the journal list is ordered, with the API value and the name in
+/// the Sort by menu.
+enum JournalSort {
+  recent('recent', 'Recently updated'),
+  oldest('oldest', 'Oldest update first'),
+  aToZ('name', 'Plant name (A–Z)'),
+  tallest('tallest', 'Tallest first');
+
+  const JournalSort(this.api, this.label);
+
+  final String api;
+  final String label;
+}
+
 /// One photo of an entry. [src] is a full link to the image.
 class EntryPhoto {
   const EntryPhoto({required this.id, required this.src});
@@ -176,21 +190,43 @@ class JournalListPage {
     required this.page,
     required this.numPages,
     required this.plants,
+    this.stageCounts = const {},
+    this.healthCounts = const {},
   });
 
-  factory JournalListPage.fromJson(Json json) => JournalListPage(
-        count: json['count'] as int? ?? 0,
-        page: json['page'] as int? ?? 1,
-        numPages: json['num_pages'] as int? ?? 1,
-        plants: [
-          for (final plant in json['results'] as List? ?? const [])
-            JournalPlant.fromJson(plant as Json),
-        ],
-      );
+  factory JournalListPage.fromJson(Json json) {
+    // {"stage": {"seedling": 2, ...}, "health": {"healthy": 4, ...}}.
+    // Only the journal list sends it; my-plants does not.
+    final counts = json['counts'] as Json? ?? const {};
+    final stages = counts['stage'] as Json? ?? const {};
+    final healths = counts['health'] as Json? ?? const {};
+    return JournalListPage(
+      count: json['count'] as int? ?? 0,
+      page: json['page'] as int? ?? 1,
+      numPages: json['num_pages'] as int? ?? 1,
+      plants: [
+        for (final plant in json['results'] as List? ?? const [])
+          JournalPlant.fromJson(plant as Json),
+      ],
+      stageCounts: {
+        for (final stage in Stage.values) stage: stages[stage.api] as int? ?? 0,
+      },
+      healthCounts: {
+        for (final health in Health.values)
+          health: healths[health.api] as int? ?? 0,
+      },
+    );
+  }
 
   /// All plants that match, on every page.
   final int count;
   final int page;
   final int numPages;
   final List<JournalPlant> plants;
+
+  /// How many of the grower's plants are at each stage and health, for
+  /// the numbers in the Filters sheet. They follow the search and the
+  /// plant filter, not the ticked boxes.
+  final Map<Stage, int> stageCounts;
+  final Map<Health, int> healthCounts;
 }

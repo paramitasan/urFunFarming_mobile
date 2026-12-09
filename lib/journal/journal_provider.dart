@@ -24,6 +24,17 @@ class JournalProvider extends ChangeNotifier {
   int count = 0;
   String query = '';
 
+  // The Filters sheet: one plant or all (null), the ticked stages and
+  // health values (none ticked means all), and the order.
+  int? plantFilter;
+  Set<Stage> stages = const {};
+  Set<Health> healths = const {};
+  JournalSort sort = JournalSort.recent;
+
+  /// The numbers next to each box in the Filters sheet.
+  Map<Stage, int> stageCounts = const {};
+  Map<Health, int> healthCounts = const {};
+
   Timer? _searchWait;
   // Counts list loads, so an older answer never replaces a newer one.
   int _listAsked = 0;
@@ -34,12 +45,28 @@ class JournalProvider extends ChangeNotifier {
     listStatus = LoadStatus.loading;
     notifyListeners();
     try {
-      final result = await api.list(query: query, page: page);
+      final result = await api.list(
+        query: query,
+        plant: plantFilter,
+        // In the enum's order, so the link is the same every time.
+        stages: [
+          for (final s in Stage.values)
+            if (stages.contains(s)) s
+        ],
+        healths: [
+          for (final h in Health.values)
+            if (healths.contains(h)) h
+        ],
+        sort: sort.api,
+        page: page,
+      );
       if (asked != _listAsked) return;
       plants = result.plants;
       page = result.page;
       numPages = result.numPages;
       count = result.count;
+      stageCounts = result.stageCounts;
+      healthCounts = result.healthCounts;
       listStatus = LoadStatus.success;
     } on MarketFailure catch (e) {
       if (asked != _listAsked) return;
@@ -65,6 +92,21 @@ class JournalProvider extends ChangeNotifier {
       page = 1;
       loadList();
     });
+  }
+
+  /// Apply in the Filters sheet: the new choices, from page 1.
+  Future<void> applyFilters({
+    required int? plant,
+    required Set<Stage> stages,
+    required Set<Health> healths,
+    required JournalSort sort,
+  }) {
+    plantFilter = plant;
+    this.stages = stages;
+    this.healths = healths;
+    this.sort = sort;
+    page = 1;
+    return loadList();
   }
 
   /// "Clear search": all journals again, right away.
