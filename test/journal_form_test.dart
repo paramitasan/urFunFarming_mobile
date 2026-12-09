@@ -45,6 +45,7 @@ Future<List<http.Request>> openForm(
   Future<http.Response> Function(http.Request) server, {
   JournalEntry? entry,
   Future<List<PhotoUpload>> Function(int limit) pick = noGallery,
+  PlantDetail? plant,
 }) async {
   final sent = <http.Request>[];
   final api = MarketApi(
@@ -69,7 +70,7 @@ Future<List<http.Request>> openForm(
                 MaterialPageRoute<void>(
                   builder: (_) => Scaffold(
                     body: EntryFormScreen(
-                      detail: detail,
+                      detail: plant ?? detail,
                       entry: entry,
                       pickPhotos: pick,
                     ),
@@ -280,6 +281,70 @@ void main() {
     expect(find.bySemanticsLabel('Remove photo 5'), findsOneWidget);
     // Full: the + Add tile is gone.
     expect(find.text('Add'), findsNothing);
+  });
+
+  testWidgets('a new entry before the latest one is stopped before sending',
+      (tester) async {
+    // A latest entry far ahead (an old typo), so today is before it.
+    final sent = await openForm(
+      tester,
+      (_) async => reply({}),
+      plant: PlantDetail.fromJson({
+        ...detailJson,
+        'entries': [
+          {...entryJson, 'date': '2099-12-31', 'time': '07:30:00'},
+        ],
+      }),
+    );
+    await tester.enterText(find.byType(TextField).at(0), '92');
+    await tester.enterText(find.byType(TextField).at(1), 'First flowers.');
+    await tapSave(tester);
+
+    expect(
+      find.text("This entry can't be before the latest entry "
+          '(31 Dec 2099, 07:30).'),
+      findsOneWidget,
+    );
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('editing: the picker only opens days between the neighbours',
+      (tester) async {
+    JournalEntry at(int id, String date) => JournalEntry.fromJson(
+        {...entryJson, 'id': id, 'date': date, 'time': '08:00:00'});
+    final entry = at(3, '2026-10-15');
+    await openForm(
+      tester,
+      (_) async => reply({}),
+      entry: entry,
+      // Newest first, like the server sends them.
+      plant: PlantDetail.fromJson({
+        ...detailJson,
+        'entries': [
+          {...entryJson, 'id': 4, 'date': '2026-10-24'},
+          {...entryJson, 'id': 3, 'date': '2026-10-15'},
+          {...entryJson, 'id': 2, 'date': '2026-10-06'},
+        ],
+      }),
+    );
+    expect(find.text('Thu, 15 Oct 2026'), findsOneWidget);
+
+    Future<void> pickDay(String day) async {
+      await tester.tap(find.bySemanticsLabel('Date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(day));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    // Before the entry before it, and after the entry after it: greyed.
+    await pickDay('5');
+    expect(find.text('Thu, 15 Oct 2026'), findsOneWidget);
+    await pickDay('25');
+    expect(find.text('Thu, 15 Oct 2026'), findsOneWidget);
+    // In between: fine.
+    await pickDay('20');
+    expect(find.text('Tue, 20 Oct 2026'), findsOneWidget);
   });
 
   testWidgets('delete from the edit form asks first, then goes back',

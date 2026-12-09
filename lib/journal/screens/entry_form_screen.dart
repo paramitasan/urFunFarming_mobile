@@ -60,11 +60,26 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
 
   bool get _editing => widget.entry != null;
 
+  // Entries stay in order. A new entry can't be before the plant's latest
+  // entry. An edited one stays between its neighbours on the timeline
+  // (newest first, so the one before it in time is the next in the list).
+  late final JournalEntry? _earliest;
+  late final JournalEntry? _latest;
+
   @override
   void initState() {
     super.initState();
     // Editing: start from the entry as it is now.
     final entry = widget.entry;
+    final entries = widget.detail.entries;
+    final i = entry == null ? -1 : entries.indexWhere((e) => e.id == entry.id);
+    if (entry == null) {
+      _earliest = widget.detail.latest;
+      _latest = null;
+    } else {
+      _earliest = i >= 0 && i + 1 < entries.length ? entries[i + 1] : null;
+      _latest = i > 0 ? entries[i - 1] : null;
+    }
     if (entry != null) {
       final [hour, minute, ...] = entry.time.split(':');
       _date = entry.date;
@@ -112,6 +127,9 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
       time: _apiTime,
       height: _height.text,
       observation: _observation.text,
+      earliest: _earliest,
+      latest: _latest,
+      editing: _editing,
       photoCount: _kept.length + _photos.length + _uploads.length,
     );
     if (errors.isNotEmpty) {
@@ -218,15 +236,19 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   }
 
   Future<void> _pickDate() async {
-    final planted = widget.detail.plant.plantingDate;
+    final first = _earliest?.date ?? DateTime(1900);
+    final last = _latest?.date ?? jakartaDate();
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
-      // The same limits as the website: not before planting, not later
-      // than today. An older entry from before the planting date (if that
-      // date was changed later) must still open.
-      firstDate: _date.isBefore(planted) ? _date : planted,
-      lastDate: jakartaDate(),
+      // Days outside the entry's limits are greyed out. On a limit day
+      // the time is checked when saving. The entry's own date always
+      // stays in range, so an old entry still opens.
+      firstDate: _date.isBefore(first) ? _date : first,
+      lastDate: _date.isAfter(last) ? _date : last,
+      selectableDayPredicate: (day) =>
+          DateUtils.isSameDay(day, _date) ||
+          dayAllowed(day, earliest: _earliest, latest: _latest),
     );
     if (picked != null) setState(() => _date = picked);
   }
