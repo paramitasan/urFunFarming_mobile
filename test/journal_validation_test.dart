@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/validation.dart';
 
 void main() {
@@ -68,5 +71,19 @@ void main() {
     expect(photoLinkError(''), 'Please paste an image link.');
     expect(photoLinkError('not a link'), 'Please paste a valid image link.');
     expect(photoLinkError('mailto://example.com'), isNotNull);
+  });
+
+  test('a picked photo must be a JPG, PNG or WEBP of 5 MB or less', () {
+    PhotoUpload file(String name, int size) =>
+        PhotoUpload(name: name, bytes: Uint8List(size));
+    const mb = 1024 * 1024;
+
+    expect(photoFileOk(file('leaf.jpg', 10)), isTrue);
+    expect(photoFileOk(file('LEAF.JPEG', 10)), isTrue);
+    expect(photoFileOk(file('leaf.png', 5 * mb)), isTrue);
+    expect(photoFileOk(file('leaf.webp', 10)), isTrue);
+    expect(photoFileOk(file('leaf.png', 5 * mb + 1)), isFalse);
+    expect(photoFileOk(file('leaf.gif', 10)), isFalse);
+    expect(photoFileOk(file('leaf', 10)), isFalse);
   });
 }

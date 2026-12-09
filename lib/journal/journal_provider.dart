@@ -204,7 +204,8 @@ class JournalProvider extends ChangeNotifier {
     return message;
   }
 
-  /// Saves a new entry, then updates the timeline and the list. Throws
+  /// Saves a new entry ([uploads] are photos picked on the phone), then
+  /// updates the timeline and the list. Throws
   /// [FormFailure] with a message per field when the server turns it down.
   Future<void> createEntry({
     required int plantId,
@@ -215,6 +216,7 @@ class JournalProvider extends ChangeNotifier {
     required Health health,
     required String observation,
     List<String> photoUrls = const [],
+    List<PhotoUpload> uploads = const [],
   }) async {
     await api.createEntry(
       plantId: plantId,
@@ -225,6 +227,7 @@ class JournalProvider extends ChangeNotifier {
       health: health,
       observation: observation,
       photoUrls: photoUrls,
+      uploads: uploads,
     );
     await _reloadAfterChange(plantId);
   }
@@ -241,6 +244,7 @@ class JournalProvider extends ChangeNotifier {
     required String observation,
     List<String> photoUrls = const [],
     List<int> removePhotos = const [],
+    List<PhotoUpload> uploads = const [],
   }) async {
     await api.updateEntry(
       entry.id,
@@ -252,6 +256,7 @@ class JournalProvider extends ChangeNotifier {
       observation: observation,
       photoUrls: photoUrls,
       removePhotos: removePhotos,
+      uploads: uploads,
     );
     await _reloadAfterChange(entry.planting);
   }

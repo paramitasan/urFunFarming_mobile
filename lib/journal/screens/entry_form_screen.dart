@@ -19,13 +19,21 @@ import 'package:urfunfarming_mobile/theme.dart';
 /// Figma: Plant journal · New entry for <plant>, and Edit entry. The form
 /// for a new entry on one plant's timeline, or for changing one.
 class EntryFormScreen extends StatefulWidget {
-  const EntryFormScreen({super.key, required this.detail, this.entry});
+  const EntryFormScreen({
+    super.key,
+    required this.detail,
+    this.entry,
+    this.pickPhotos = pickFromGallery,
+  });
 
   /// The plant the entry is for, with its entries so far.
   final PlantDetail detail;
 
   /// The entry to change. Null for a new entry.
   final JournalEntry? entry;
+
+  /// Opens the gallery. Tests give a fake one.
+  final Future<List<PhotoUpload>> Function(int limit) pickPhotos;
 
   @override
   State<EntryFormScreen> createState() => _EntryFormScreenState();
@@ -43,11 +51,12 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   late Stage _stage = widget.detail.latest?.stage ?? Stage.seedling;
   Health _health = Health.healthy;
 
-  // Photos the entry already has, the ids of the ones taken off, and the
-  // links added in this form.
+  // Photos the entry already has, the ids of the ones taken off, the
+  // links added in this form and the photos picked on the phone.
   final List<EntryPhoto> _kept = [];
   final List<int> _removed = [];
   final List<String> _photos = [];
+  final List<PhotoUpload> _uploads = [];
 
   bool get _editing => widget.entry != null;
 
@@ -104,7 +113,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
       height: _height.text,
       observation: _observation.text,
       plantingDate: widget.detail.plant.plantingDate,
-      photoCount: _kept.length + _photos.length,
+      photoCount: _kept.length + _photos.length + _uploads.length,
     );
     if (errors.isNotEmpty) {
       final empty = errors.containsValue(heightRequired) ||
@@ -134,6 +143,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
           health: _health,
           observation: _observation.text,
           photoUrls: _photos,
+          uploads: _uploads,
         );
       } else {
         await journal.updateEntry(
@@ -146,6 +156,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
           observation: _observation.text,
           photoUrls: _photos,
           removePhotos: _removed,
+          uploads: _uploads,
         );
       }
       navigator.pop();
@@ -313,6 +324,11 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
               error: _errors['photo_urls'],
               onAdd: (link) => setState(() => _photos.add(link)),
               onRemove: _removePhoto,
+              uploads: _uploads,
+              onPick: (photos) => setState(() => _uploads.addAll(photos)),
+              onRemoveUpload: (index) =>
+                  setState(() => _uploads.removeAt(index)),
+              pickPhotos: widget.pickPhotos,
             ),
             const Divider(height: 1, thickness: 1, color: AppColors.border),
             _actions(),

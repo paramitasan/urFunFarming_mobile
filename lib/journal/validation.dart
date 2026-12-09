@@ -1,4 +1,5 @@
 import 'package:urfunfarming_mobile/journal/format.dart';
+import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 
 /// The most photos one entry can have, same as the website.
@@ -63,6 +64,18 @@ Map<String, String> validateEntry({
 String photoLink(String link) {
   final text = link.trim();
   return text.contains('://') ? text : 'https://$text';
+}
+
+/// The website's message for a photo file it won't take.
+const photoFileProblem = 'Use a JPG, PNG or WEBP under 5 MB.';
+
+/// True when a picked photo is a JPG, PNG or WEBP of 5 MB or less, the
+/// same rule as the website. The server checks again with the real file.
+bool photoFileOk(PhotoUpload photo) {
+  final name = photo.name.toLowerCase();
+  final type = name.contains('.') ? name.split('.').last : '';
+  return const {'jpg', 'jpeg', 'png', 'webp'}.contains(type) &&
+      photo.bytes.length <= 5 * 1024 * 1024;
 }
 
 /// Checks one photo link before it is added. Null when it looks ok. Only

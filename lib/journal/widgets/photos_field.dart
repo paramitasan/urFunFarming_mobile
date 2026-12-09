@@ -4,6 +4,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 // Kept for Flutter 3.24.5 support. Switch to material_ui when everyone is on 3.47+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:urfunfarming_mobile/journal/models.dart';
 import 'package:urfunfarming_mobile/journal/validation.dart';
 import 'package:urfunfarming_mobile/journal/widgets/entry_fields.dart';
 import 'package:urfunfarming_mobile/journal/widgets/photo_slot.dart';
@@ -16,20 +18,59 @@ const _dashed = Color(0xFF6A9B7F);
 const brokenLink = "Couldn't load this image. Try a different link "
     "(Google Drive links usually don't work).";
 
-/// Figma: Photos. The photos of an entry, added by link for now. With no
-/// photos it shows the "Add photos" box, after that the photos as tiles.
+/// Opens the phone's gallery (a file picker on Chrome) for up to [limit]
+/// photos. Picked photos are made smaller first, so they stay under 5 MB.
+Future<List<PhotoUpload>> pickFromGallery(int limit) async {
+  final picker = ImagePicker();
+  // pickMultiImage needs a limit of 2 or more, so one photo uses pickImage.
+  final files = limit == 1
+      ? [
+          if (await picker.pickImage(
+            source: ImageSource.gallery,
+            maxWidth: 2048,
+            imageQuality: 85,
+          )
+              case final file?)
+            file,
+        ]
+      : await picker.pickMultiImage(
+          limit: limit,
+          maxWidth: 2048,
+          imageQuality: 85,
+        );
+  return [
+    for (final file in files)
+      PhotoUpload(name: file.name, bytes: await file.readAsBytes()),
+  ];
+}
+
+/// Figma: Photos. The entry's photos: links and photos picked on the
+/// phone. With no photos it shows the "Add photos" box, after that the
+/// photos as tiles. 5 photos at most, links and picked ones together.
 class PhotosField extends StatefulWidget {
   const PhotosField({
     super.key,
     required this.links,
     required this.onAdd,
     required this.onRemove,
+    this.uploads = const [],
+    this.onPick,
+    this.onRemoveUpload,
+    this.pickPhotos = pickFromGallery,
     this.error,
   });
 
   final List<String> links;
   final ValueChanged<String> onAdd;
   final ValueChanged<int> onRemove;
+
+  /// Photos picked on the phone, shown after the links.
+  final List<PhotoUpload> uploads;
+  final ValueChanged<List<PhotoUpload>>? onPick;
+  final ValueChanged<int>? onRemoveUpload;
+
+  /// Opens the gallery. Tests give a fake one.
+  final Future<List<PhotoUpload>> Function(int limit) pickPhotos;
 
   /// A message about the photos from the server.
   final String? error;
@@ -43,22 +84,45 @@ class _PhotosFieldState extends State<PhotosField> {
   String? _linkError;
   bool _checking = false;
 
+  int get _count => widget.links.length + widget.uploads.length;
+
   @override
   void dispose() {
     _link.dispose();
     super.dispose();
   }
 
-  // Until uploads exist (they need a Django change first).
-  void _chooseFiles() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Photo upload is coming soon.')),
-    );
+  Future<void> _chooseFiles() async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) =>
+        messenger.showSnackBar(SnackBar(content: Text(text)));
+    final onPick = widget.onPick;
+    if (onPick == null) return say('Photo upload is coming soon.');
+    final left = maxPhotos - _count;
+    if (left <= 0) return say('You can add up to $maxPhotos photos.');
+
+    final List<PhotoUpload> picked;
+    try {
+      picked = await widget.pickPhotos(left);
+    } on Exception {
+      return say("Couldn't open your photos. Try again.");
+    }
+    if (!mounted) return;
+    // Same rules as the website. Some phones ignore the limit, so the
+    // extra photos are left out too.
+    final ok = picked.where(photoFileOk).toList();
+    final fits = ok.take(left).toList();
+    if (ok.length < picked.length) {
+      say(photoFileProblem);
+    } else if (fits.length < ok.length) {
+      say('You can add up to $maxPhotos photos.');
+    }
+    if (fits.isNotEmpty) onPick(fits);
   }
 
   Future<void> _addLink() async {
     var error = photoLinkError(_link.text);
-    if (widget.links.length >= maxPhotos) {
+    if (_count >= maxPhotos) {
       error = 'You can add up to $maxPhotos photos.';
     }
     if (error != null) return setState(() => _linkError = error);
@@ -105,6 +169,7 @@ class _PhotosFieldState extends State<PhotosField> {
   @override
   Widget build(BuildContext context) {
     final links = widget.links;
+    final uploads = widget.uploads;
     final error = widget.error;
     final linkError = _linkError;
     return Column(
@@ -131,7 +196,7 @@ class _PhotosFieldState extends State<PhotosField> {
           ),
         ),
         const SizedBox(height: 10),
-        if (links.isEmpty)
+        if (_count == 0)
           _Dropzone(onChoose: _chooseFiles)
         else ...[
           Wrap(
@@ -140,11 +205,37 @@ class _PhotosFieldState extends State<PhotosField> {
             children: [
               for (final (i, link) in links.indexed)
                 _PhotoTile(
-                  src: link,
                   number: i + 1,
                   onRemove: () => widget.onRemove(i),
+                  photo: PhotoSlot(
+                    src: link,
+                    label: 'Photo ${i + 1}',
+                    width: 71,
+                    height: 64,
+                  ),
                 ),
-              if (links.length < maxPhotos) _AddTile(onTap: _chooseFiles),
+              for (final (i, upload) in uploads.indexed)
+                _PhotoTile(
+                  number: links.length + i + 1,
+                  onRemove: () => widget.onRemoveUpload?.call(i),
+                  photo: Semantics(
+                    image: true,
+                    label: 'Photo ${links.length + i + 1}',
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.memory(
+                        upload.bytes,
+                        width: 71,
+                        height: 64,
+                        fit: BoxFit.cover,
+                        // A file Flutter can't show still gets a tile.
+                        errorBuilder: (context, error, stack) =>
+                            const ColoredBox(color: AppColors.border),
+                      ),
+                    ),
+                  ),
+                ),
+              if (_count < maxPhotos) _AddTile(onTap: _chooseFiles),
             ],
           ),
           const SizedBox(height: 10),
@@ -272,15 +363,16 @@ class _Dropzone extends StatelessWidget {
   }
 }
 
-/// One added photo with the small red remove badge in its corner.
+/// One added photo (a link or a picked file) with the small red remove
+/// badge in its corner.
 class _PhotoTile extends StatelessWidget {
   const _PhotoTile({
-    required this.src,
+    required this.photo,
     required this.number,
     required this.onRemove,
   });
 
-  final String src;
+  final Widget photo;
   final int number;
   final VoidCallback onRemove;
 
@@ -291,7 +383,7 @@ class _PhotoTile extends StatelessWidget {
       height: 64,
       child: Stack(
         children: [
-          PhotoSlot(src: src, label: 'Photo $number', width: 71, height: 64),
+          photo,
           Positioned(
             left: 46,
             top: 3,

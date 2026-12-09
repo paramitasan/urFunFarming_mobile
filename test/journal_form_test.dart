@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,12 +32,19 @@ final detailJson = {
 
 final detail = PlantDetail.fromJson(detailJson);
 
+// Tests have no gallery. Tests that pick photos give a fake one.
+Future<List<PhotoUpload>> noGallery(int limit) async => [];
+
+PhotoUpload photo(String name, [int size = 3]) =>
+    PhotoUpload(name: name, bytes: Uint8List(size));
+
 /// The form on a phone-sized screen, with a fake server. Opened from a
 /// page behind it, so saving can go back like in the app.
 Future<List<http.Request>> openForm(
   WidgetTester tester,
   Future<http.Response> Function(http.Request) server, {
   JournalEntry? entry,
+  Future<List<PhotoUpload>> Function(int limit) pick = noGallery,
 }) async {
   final sent = <http.Request>[];
   final api = MarketApi(
@@ -60,7 +68,11 @@ Future<List<http.Request>> openForm(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => Scaffold(
-                    body: EntryFormScreen(detail: detail, entry: entry),
+                    body: EntryFormScreen(
+                      detail: detail,
+                      entry: entry,
+                      pickPhotos: pick,
+                    ),
                   ),
                 ),
               ),
@@ -202,6 +214,72 @@ void main() {
     expect(body['health'], 'attention');
     expect(body['remove_photos'], [11]);
     expect(find.text('Changes saved.'), findsOneWidget);
+  });
+
+  testWidgets('picked photos show as tiles and are sent as files',
+      (tester) async {
+    final sent = await openForm(
+      tester,
+      (request) async => switch (request.method) {
+        'POST' => reply(entryJson, 201),
+        _ when request.url.path == '/api/journal/plants/7/' =>
+          reply(detailJson),
+        _ => reply({'count': 0, 'page': 1, 'num_pages': 1, 'results': []}),
+      },
+      // A GIF and a 6 MB photo are left out, like on the website.
+      pick: (limit) async => [
+        photo('leaf.jpg'),
+        photo('funny.gif'),
+        photo('huge.png', 6 * 1024 * 1024),
+        photo('fruit.webp'),
+      ],
+    );
+    await tester.enterText(find.byType(TextField).at(0), '92');
+    await tester.enterText(find.byType(TextField).at(1), 'First flowers.');
+
+    await scrollToBottom(tester);
+    await tester.tap(find.text('Choose files'));
+    await tester.pumpAndSettle();
+    expect(find.text(photoFileProblem), findsOneWidget);
+    expect(find.bySemanticsLabel('Remove photo 2'), findsOneWidget);
+    expect(find.bySemanticsLabel('Remove photo 3'), findsNothing);
+
+    // Take off the first one, then save.
+    await tester.tap(find.bySemanticsLabel('Remove photo 1'));
+    await tapSave(tester);
+
+    final post = sent.firstWhere((r) => r.method == 'POST');
+    expect(post.headers['content-type'], startsWith('multipart/form-data'));
+    final body = latin1.decode(post.bodyBytes);
+    expect(body, contains('name="photos"; filename="fruit.webp"'));
+    expect(body, isNot(contains('leaf.jpg')));
+    // Saved: back on the page behind the form.
+    expect(find.byType(EntryFormScreen), findsNothing);
+  });
+
+  testWidgets('the gallery only offers what still fits in 5 photos',
+      (tester) async {
+    int? asked;
+    await openForm(
+      tester,
+      (_) async => reply({}),
+      entry: JournalEntry.fromJson(entryJson),
+      // Some phones ignore the limit and give more.
+      pick: (limit) async {
+        asked = limit;
+        return [for (var i = 0; i < 4; i++) photo('p$i.jpg')];
+      },
+    );
+
+    await scrollToBottom(tester);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    expect(asked, 3); // the entry already has 2
+    expect(find.text('You can add up to 5 photos.'), findsOneWidget);
+    expect(find.bySemanticsLabel('Remove photo 5'), findsOneWidget);
+    // Full: the + Add tile is gone.
+    expect(find.text('Add'), findsNothing);
   });
 
   testWidgets('delete from the edit form asks first, then goes back',
