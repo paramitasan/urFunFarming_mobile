@@ -396,7 +396,10 @@ class _PickupPageState extends State<PickupPage> {
                             _InfoRow(
                                 Icons.wb_cloudy_outlined,
                                 "${s['time'].toString().substring(11, 16)} WIB  ·  ${s['temp']} °C",
-                                "${s['description']} · ${s['rain_mm']} mm")
+                                // No amount from BMKG: only the description.
+                                s['rain_mm'] == null
+                                    ? '${s['description']}'
+                                    : "${s['description']} · ${s['rain_mm']} mm")
                           ])),
                   ])))));
 }

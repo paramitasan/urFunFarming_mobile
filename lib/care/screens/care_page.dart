@@ -435,9 +435,10 @@ class _Slot extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
-          // Rain and wind, the two readings the website lists under the hour
+          // Rain and wind, the two readings the website lists under the hour.
+          // Without a rain amount only the wind shows.
           Text(
-              '${slot.rainMm.toStringAsFixed(1)} mm · '
+              '${slot.rainMm == null ? '' : '${slot.rainMm!.toStringAsFixed(1)} mm · '}'
               '${slot.windKmh.round()} km/h',
               style: TextStyle(fontSize: 10, color: colors.onSurfaceVariant)),
           if (slot.good)
