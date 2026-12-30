@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'market_api.dart';
 import 'forms.dart';
 import 'listing_detail.dart';
+import 'package:urfunfarming_mobile/auth/login_sheet.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
 class MarketScreen extends StatefulWidget {
@@ -20,10 +21,34 @@ class _MarketScreenState extends State<MarketScreen> {
   int page = 1;
   Map<String, String> filters = {};
   late Future<MarketPage> pending;
+  // The token the list was last loaded with.
+  String? _token;
   @override
   void initState() {
     super.initState();
     pending = fetch();
+  }
+
+  // The shell rebuilds this page after a log in from the top bar. Load the
+  // list again when the token is a different one.
+  @override
+  void didUpdateWidget(MarketScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.api.session?.token == _token) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.api.session?.token == _token) return;
+      if (widget.api.session == null && mine) {
+        switchFeed(false);
+      } else {
+        refresh(first: true);
+      }
+    });
+  }
+
+  // Lets the shell's top bar catch up when the session changed here.
+  void _tellShell() {
+    if (!mounted) return;
+    context.getInheritedWidgetOfExactType<LoginGate>()?.onSessionChange();
   }
 
   @override
@@ -34,6 +59,7 @@ class _MarketScreenState extends State<MarketScreen> {
 
   Future<MarketPage> fetch() async {
     final hadSession = widget.api.session != null;
+    _token = widget.api.session?.token;
     try {
       return await widget.api.catalog(mine: mine, page: page, filters: filters);
     } on MarketFailure catch (e) {
@@ -49,6 +75,13 @@ class _MarketScreenState extends State<MarketScreen> {
         });
       }
       rethrow;
+    } finally {
+      // Not only on errors: the public list still loads after a rejected
+      // token was dropped. The user may also have left the page by now.
+      if (mounted) {
+        if (widget.api.session == null) _token = null;
+        _tellShell();
+      }
     }
   }
 
@@ -110,6 +143,7 @@ class _MarketScreenState extends State<MarketScreen> {
     } else {
       refresh();
     }
+    _tellShell();
   }
 
   Future<void> create() async {
@@ -121,25 +155,72 @@ class _MarketScreenState extends State<MarketScreen> {
     } else if (widget.api.session == null) {
       switchFeed(false);
     }
+    _tellShell();
+  }
+
+  /// White rounded box with the filter button inside, like the forum's.
+  Widget _searchBox() {
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        borderSide: BorderSide(color: color, width: 1.5));
+    // The hint goes away while typing, so screen readers get a label then.
+    return ListenableBuilder(
+        listenable: search,
+        builder: (context, child) => Semantics(
+            label: search.text.isEmpty ? null : 'Search harvests',
+            child: child),
+        child: TextField(
+            controller: search,
+            maxLength: 120,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => searchNow(),
+            decoration: InputDecoration(
+                hintText: 'Search harvests',
+                hintStyle: const TextStyle(color: AppColors.muted),
+                counterText: '',
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                enabledBorder: border(AppColors.border),
+                focusedBorder: border(AppColors.forest),
+                prefixIcon: IconButton(
+                    tooltip: 'Search',
+                    onPressed: searchNow,
+                    icon: const Icon(Icons.search, color: AppColors.forest)),
+                suffixIcon: IconButton(
+                    tooltip: 'Filter harvests',
+                    onPressed: filter,
+                    icon: const Icon(Icons.tune, color: AppColors.forest)))));
   }
 
   @override
   Widget build(BuildContext context) {
     final s = widget.api.session;
+    // In the app shell the shell's own top bar is used.
+    final inShell =
+        context.dependOnInheritedWidgetOfExactType<LoginGate>() != null;
+    final wide = MediaQuery.sizeOf(context).width >= 640;
+    final inset = wide ? 40.0 : 20.0;
     return Scaffold(
         drawer: widget.drawer,
-        appBar: AppBar(title: const Text('urFunFarming'), actions: [
-          TextButton.icon(
-              onPressed: account,
-              icon: Icon(s == null ? Icons.login : Icons.logout),
-              label: Text(s == null ? 'Sign in' : 'Sign out')),
-          const SizedBox(width: 6)
-        ]),
+        appBar: inShell
+            ? null
+            : AppBar(title: const Text('urFunFarming'), actions: [
+                TextButton.icon(
+                    onPressed: account,
+                    icon: Icon(s == null ? Icons.login : Icons.logout),
+                    label: Text(s == null ? 'Sign in' : 'Sign out')),
+                const SizedBox(width: 6)
+              ]),
         floatingActionButton: s?.grower == true
             ? FloatingActionButton.extended(
                 onPressed: create,
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
                 icon: const Icon(Icons.add),
-                label: const Text('Post a harvest'))
+                label: const Text('Post a harvest',
+                    style: TextStyle(fontWeight: FontWeight.w600)))
             : null,
         body: SafeArea(
             bottom: false,
@@ -154,46 +235,15 @@ class _MarketScreenState extends State<MarketScreen> {
                           } on MarketFailure {/* shown in the body */}
                         },
                         child: ListView(
-                            padding: EdgeInsets.fromLTRB(16, 6, 16,
+                            padding: EdgeInsets.fromLTRB(
+                                inset,
+                                wide ? 28 : 20,
+                                inset,
                                 100 + MediaQuery.paddingOf(context).bottom),
                             physics: const AlwaysScrollableScrollPhysics(),
                             children: [
-                              Container(
-                                  padding: const EdgeInsets.all(22),
-                                  decoration: BoxDecoration(
-                                      color: const Color(0xff254d36),
-                                      borderRadius: BorderRadius.circular(22)),
-                                  child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Row(children: [
-                                          Icon(Icons.spa_outlined,
-                                              color: Color(0xffd5e7aa),
-                                              size: 18),
-                                          SizedBox(width: 8),
-                                          Text('LOCAL HARVEST  /  JABODETABEK',
-                                              style: TextStyle(
-                                                  color: Color(0xffd5e7aa),
-                                                  fontSize: 11,
-                                                  letterSpacing: 1.2,
-                                                  fontWeight: FontWeight.w700))
-                                        ]),
-                                        gap(),
-                                        const Text('Harvest Marketplace',
-                                            style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 30,
-                                                height: 1.08,
-                                                fontWeight: FontWeight.bold)),
-                                        gap(),
-                                        const Text(
-                                            'Find fresh produce from growers in your neighbourhood.',
-                                            style: TextStyle(
-                                                color: Color(0xffe5eddf),
-                                                fontSize: 15)),
-                                      ])),
-                              gap(),
+                              _MarketHeading(wide: wide),
+                              const SizedBox(height: 28),
                               if (s != null)
                                 Padding(
                                     padding: const EdgeInsets.only(bottom: 12),
@@ -207,27 +257,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                           selected: mine,
                                           onSelected: (_) => switchFeed(true))
                                     ])),
-                              Row(children: [
-                                Expanded(
-                                    child: TextField(
-                                        controller: search,
-                                        maxLength: 120,
-                                        textInputAction: TextInputAction.search,
-                                        onSubmitted: (_) => searchNow(),
-                                        decoration: InputDecoration(
-                                            labelText: 'Search harvests',
-                                            counterText: '',
-                                            suffixIcon: IconButton(
-                                                tooltip: 'Search',
-                                                onPressed: searchNow,
-                                                icon: const Icon(
-                                                    Icons.search))))),
-                                const SizedBox(width: 8),
-                                IconButton.filledTonal(
-                                    tooltip: 'Filter harvests',
-                                    onPressed: filter,
-                                    icon: const Icon(Icons.tune))
-                              ]),
+                              _searchBox(),
                               gap(),
                               FutureBuilder<MarketPage>(
                                   future: pending,
@@ -315,6 +345,32 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 }
 
+/// The page title, in the same style as Explore gardens.
+class _MarketHeading extends StatelessWidget {
+  const _MarketHeading({required this.wide});
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('GROWN LOCALLY. SHARED LOCALLY.',
+            style: AppText.labelSmall
+                .copyWith(color: AppColors.muted, letterSpacing: 1.6)),
+        gap(),
+        Semantics(
+            header: true,
+            child: Text('Harvest Marketplace',
+                style: AppText.h1.copyWith(
+                    color: AppColors.forest, fontSize: wide ? 44 : 32))),
+        const SizedBox(height: 10),
+        Text('Find fresh produce from growers in your neighbourhood.',
+            style: AppText.body.copyWith(
+                fontSize: wide ? 18 : 16,
+                color: AppColors.muted,
+                height: 1.45)),
+      ]);
+}
+
 class HarvestCard extends StatelessWidget {
   const HarvestCard(this.harvest, {super.key, required this.onTap});
   final Harvest harvest;
@@ -329,16 +385,16 @@ class HarvestCard extends StatelessWidget {
             ? Icons.eco_outlined
             : Icons.grass;
     final color = c == 'fruits'
-        ? const Color(0xfff3deca)
+        ? AppColors.market
         : c == 'herbs'
-            ? const Color(0xffdce9cc)
-            : const Color(0xffedeacb);
+            ? AppColors.gardens
+            : AppColors.journal;
     // The app's card look (see AppCardStyle in theme.dart). It is null in
     // the standalone preview (main_marketplace.dart, harvestTheme), which
     // never had a card theme, so the card keeps Flutter's default look there.
     final style = Theme.of(context).extension<AppCardStyle>();
     return Card(
-        color: Colors.white,
+        color: AppColors.surface,
         elevation: style == null ? null : 0,
         surfaceTintColor: style == null ? null : Colors.transparent,
         shape: style?.shape,
@@ -355,8 +411,7 @@ class HarvestCard extends StatelessWidget {
                       decoration: BoxDecoration(
                           color: color,
                           borderRadius: BorderRadius.circular(12)),
-                      child:
-                          Icon(icon, color: const Color(0xff3b5136), size: 30)),
+                      child: Icon(icon, color: AppColors.forest, size: 30)),
                   const SizedBox(width: 12),
                   Expanded(
                       child: Column(
@@ -370,7 +425,7 @@ class HarvestCard extends StatelessWidget {
                             maxLines: 1, overflow: TextOverflow.ellipsis),
                         Text(priceLine(h),
                             style: const TextStyle(
-                                color: Color(0xff30583a),
+                                color: AppColors.forest,
                                 fontWeight: FontWeight.bold)),
                       ])),
                   const Icon(Icons.chevron_right)

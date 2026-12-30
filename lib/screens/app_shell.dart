@@ -287,7 +287,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   // A visitor gets the view-only chip above every page except Home and the
-  // marketplace, which has its own sign-in.
+  // marketplace.
   Widget _body() {
     final page = KeyedSubtree(key: ValueKey(_current), child: _page());
     final chip = _visitor &&
@@ -313,31 +313,27 @@ class _AppShellState extends State<AppShell> {
     return Scaffold(
       // Pages scroll behind the bars.
       extendBody: true,
-      // MarketScreen brings its own Scaffold and app bar (with Sign in /
-      // Sign out), so the shell hides its app bar there to avoid two bars.
-      appBar: _current == AppDestination.market
-          ? null
-          : AppBar(
-              titleSpacing: 20,
-              title: Image.asset(
-                'assets/images/logo.png',
-                height: 40,
-                semanticLabel: 'UrFunFarming',
-              ),
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 20),
-                  child: _visitor
-                      ? _LogInButton(onPressed: _logIn)
-                      : ProfileMenuButton(
-                          userName: _user?.displayName ?? _session!.name,
-                          roles: _user?.roles ?? '',
-                          onProfile: _openProfile,
-                          onLogOut: _logOut,
-                        ),
-                ),
-              ],
-            ),
+      appBar: AppBar(
+        titleSpacing: 20,
+        title: Image.asset(
+          'assets/images/logo.png',
+          height: 40,
+          semanticLabel: 'UrFunFarming',
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 20),
+            child: _visitor
+                ? _LogInButton(onPressed: _logIn)
+                : ProfileMenuButton(
+                    userName: _user?.displayName ?? _session!.name,
+                    roles: _user?.roles ?? '',
+                    onProfile: _openProfile,
+                    onLogOut: _logOut,
+                  ),
+          ),
+        ],
+      ),
       body: NotificationListener<ScrollMetricsNotification>(
         onNotification: _onMetrics,
         child: NotificationListener<ScrollNotification>(
