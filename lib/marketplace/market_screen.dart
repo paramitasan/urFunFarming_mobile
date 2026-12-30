@@ -166,7 +166,6 @@ class _MarketScreenState extends State<MarketScreen> {
     // In the app shell the shell's own top bar is used.
     final inShell =
         context.dependOnInheritedWidgetOfExactType<LoginGate>() != null;
-    final inset = MediaQuery.sizeOf(context).width >= 640 ? 40.0 : 20.0;
     return Scaffold(
         drawer: widget.drawer,
         appBar: inShell
@@ -190,131 +189,119 @@ class _MarketScreenState extends State<MarketScreen> {
             : null,
         body: SafeArea(
             bottom: false,
-            child: Center(
-                child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 800),
-                    child: RefreshIndicator(
-                        onRefresh: () async {
-                          refresh();
-                          try {
-                            await pending;
-                          } on MarketFailure {/* shown in the body */}
-                        },
-                        child: ListView(
-                            padding: EdgeInsets.fromLTRB(inset, 8, inset,
-                                100 + MediaQuery.paddingOf(context).bottom),
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            children: [
-                              const PageHeading(
-                                  title: 'Harvest Marketplace',
-                                  subtitle:
-                                      'Find fresh produce from growers in your neighbourhood.'),
-                              const SizedBox(height: PageHeading.gapBelow),
-                              if (s != null)
-                                Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: Wrap(spacing: 8, children: [
-                                      ChoiceChip(
-                                          label: const Text('Explore'),
-                                          selected: !mine,
-                                          onSelected: (_) => switchFeed(false)),
-                                      ChoiceChip(
-                                          label: const Text('My listings'),
-                                          selected: mine,
-                                          onSelected: (_) => switchFeed(true))
-                                    ])),
-                              AppSearchField(
-                                  controller: search,
-                                  hint: 'Search harvests',
-                                  maxLength: 120,
-                                  onSubmitted: (_) => searchNow(),
-                                  onSearchTap: searchNow,
-                                  onFilters: filter,
-                                  filterTooltip: 'Filter harvests'),
-                              gap(),
-                              FutureBuilder<MarketPage>(
-                                  future: pending,
-                                  builder: (context, snap) {
-                                    if (snap.connectionState !=
-                                        ConnectionState.done) {
-                                      return const Padding(
-                                          padding: EdgeInsets.all(36),
-                                          child: Center(
-                                              child:
-                                                  CircularProgressIndicator()));
-                                    }
-                                    if (snap.hasError) {
-                                      return Column(children: [
-                                        ErrorText(snap.error.toString()),
-                                        TextButton(
-                                            onPressed: () {
-                                              if (mine &&
-                                                  widget.api.session == null) {
-                                                switchFeed(false);
-                                              } else {
-                                                refresh();
-                                              }
-                                            },
-                                            child: const Text('Retry'))
-                                      ]);
-                                    }
-                                    final data = snap.requireData;
-                                    return Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
+            child: RefreshIndicator(
+                onRefresh: () async {
+                  refresh();
+                  try {
+                    await pending;
+                  } on MarketFailure {/* shown in the body */}
+                },
+                child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                        20, 8, 20, 100 + MediaQuery.paddingOf(context).bottom),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      const PageHeading(
+                          title: 'Harvest Marketplace',
+                          subtitle:
+                              'Find fresh produce from growers in your neighbourhood.'),
+                      const SizedBox(height: PageHeading.gapBelow),
+                      if (s != null)
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Wrap(spacing: 8, children: [
+                              ChoiceChip(
+                                  label: const Text('Explore'),
+                                  selected: !mine,
+                                  onSelected: (_) => switchFeed(false)),
+                              ChoiceChip(
+                                  label: const Text('My listings'),
+                                  selected: mine,
+                                  onSelected: (_) => switchFeed(true))
+                            ])),
+                      AppSearchField(
+                          controller: search,
+                          hint: 'Search harvests',
+                          maxLength: 120,
+                          onSubmitted: (_) => searchNow(),
+                          onSearchTap: searchNow,
+                          onFilters: filter,
+                          filterTooltip: 'Filter harvests'),
+                      gap(),
+                      FutureBuilder<MarketPage>(
+                          future: pending,
+                          builder: (context, snap) {
+                            if (snap.connectionState != ConnectionState.done) {
+                              return const Padding(
+                                  padding: EdgeInsets.all(36),
+                                  child: Center(
+                                      child: CircularProgressIndicator()));
+                            }
+                            if (snap.hasError) {
+                              return Column(children: [
+                                ErrorText(snap.error.toString()),
+                                TextButton(
+                                    onPressed: () {
+                                      if (mine && widget.api.session == null) {
+                                        switchFeed(false);
+                                      } else {
+                                        refresh();
+                                      }
+                                    },
+                                    child: const Text('Retry'))
+                              ]);
+                            }
+                            final data = snap.requireData;
+                            return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 8),
+                                      child: Text(
+                                          '${mine ? 'My listings' : 'Explore'} · ${data.count} ${data.count == 1 ? 'harvest' : 'harvests'}',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium)),
+                                  if (data.listings.isEmpty)
+                                    const Padding(
+                                        padding:
+                                            EdgeInsets.symmetric(vertical: 28),
+                                        child: Text(
+                                            'No harvests found. Try another search or adjust your filters.')),
+                                  for (final h in data.listings)
+                                    HarvestCard(h, onTap: () => open(h)),
+                                  if (data.pages > 1)
+                                    Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
-                                          Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      vertical: 8),
-                                              child: Text(
-                                                  '${mine ? 'My listings' : 'Explore'} · ${data.count} ${data.count == 1 ? 'harvest' : 'harvests'}',
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .titleMedium)),
-                                          if (data.listings.isEmpty)
-                                            const Padding(
-                                                padding: EdgeInsets.symmetric(
-                                                    vertical: 28),
-                                                child: Text(
-                                                    'No harvests found. Try another search or adjust your filters.')),
-                                          for (final h in data.listings)
-                                            HarvestCard(h,
-                                                onTap: () => open(h)),
-                                          if (data.pages > 1)
-                                            Row(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                children: [
-                                                  IconButton(
-                                                      tooltip: 'Previous page',
-                                                      onPressed: data.page > 1
-                                                          ? () {
-                                                              page =
-                                                                  data.page - 1;
-                                                              refresh();
-                                                            }
-                                                          : null,
-                                                      icon: const Icon(
-                                                          Icons.chevron_left)),
-                                                  Text(
-                                                      'Page ${data.page} of ${data.pages}'),
-                                                  IconButton(
-                                                      tooltip: 'Next page',
-                                                      onPressed: data.page <
-                                                              data.pages
-                                                          ? () {
-                                                              page =
-                                                                  data.page + 1;
-                                                              refresh();
-                                                            }
-                                                          : null,
-                                                      icon: const Icon(
-                                                          Icons.chevron_right))
-                                                ])
-                                        ]);
-                                  })
-                            ]))))));
+                                          IconButton(
+                                              tooltip: 'Previous page',
+                                              onPressed: data.page > 1
+                                                  ? () {
+                                                      page = data.page - 1;
+                                                      refresh();
+                                                    }
+                                                  : null,
+                                              icon: const Icon(
+                                                  Icons.chevron_left)),
+                                          Text(
+                                              'Page ${data.page} of ${data.pages}'),
+                                          IconButton(
+                                              tooltip: 'Next page',
+                                              onPressed: data.page < data.pages
+                                                  ? () {
+                                                      page = data.page + 1;
+                                                      refresh();
+                                                    }
+                                                  : null,
+                                              icon: const Icon(
+                                                  Icons.chevron_right))
+                                        ])
+                                ]);
+                          })
+                    ]))));
   }
 }
 
