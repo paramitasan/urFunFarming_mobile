@@ -11,9 +11,9 @@ import 'package:urfunfarming_mobile/gardens/services/gardens_api.dart';
 import 'package:urfunfarming_mobile/gardens/widgets/garden_card.dart';
 import 'package:urfunfarming_mobile/gardens/widgets/gardens_list_controls.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
-import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
 import 'package:urfunfarming_mobile/widgets/empty_state.dart';
+import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 
 /// Lists gardens for the app's signed-in user.
 class GardensPage extends StatelessWidget {
@@ -200,44 +200,33 @@ class _GardensListState extends State<_GardensList> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(
                   20,
-                  16,
+                  8,
                   20,
                   24 + MediaQuery.paddingOf(context).bottom,
                 ),
                 children: [
+                  const PageHeading(
+                    title: 'My gardens',
+                    subtitle: 'Manage your gardens and the plants in them.',
+                  ),
+                  const SizedBox(height: PageHeading.gapBelow),
                   Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 16,
+                    spacing: 8,
                     runSpacing: 8,
                     children: [
-                      Semantics(
-                          header: true,
-                          child: const Text('My gardens', style: AppText.h1)),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          if (create != null)
-                            AppButton(
-                              label: 'Add garden',
-                              onPressed: () => _runAction(create),
-                            ),
-                          AppButton(
-                            label: 'Explore gardens',
-                            onPressed: widget.onOpenExplore,
-                            style: AppButtonStyle.outline,
-                          ),
-                        ],
+                      if (create != null)
+                        AppButton(
+                          label: 'Add garden',
+                          onPressed: () => _runAction(create),
+                        ),
+                      AppButton(
+                        label: 'Explore gardens',
+                        onPressed: widget.onOpenExplore,
+                        style: AppButtonStyle.outline,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Manage your gardens and the plants in them.',
-                    style: AppText.body.copyWith(color: AppColors.muted),
-                  ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 14),
                   GardensSearchField(
                     controller: _search,
                     label: 'Search my gardens',

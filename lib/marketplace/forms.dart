@@ -104,7 +104,8 @@ List<Widget> formTop(BuildContext context, String title, String subtitle) => [
           child:
               Text(title, style: AppText.h1.copyWith(color: AppColors.forest))),
       const SizedBox(height: 4),
-      Text(subtitle, style: AppText.small.copyWith(color: AppColors.muted)),
+      Text(subtitle,
+          style: const TextStyle(fontSize: 13, color: AppColors.muted)),
       const SizedBox(height: 14),
     ];
 

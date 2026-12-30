@@ -6,6 +6,7 @@ import 'forms.dart';
 import 'listing_detail.dart';
 import 'package:urfunfarming_mobile/auth/login_sheet.dart';
 import 'package:urfunfarming_mobile/theme.dart';
+import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 
 class MarketScreen extends StatefulWidget {
   const MarketScreen({super.key, required this.api, this.drawer});
@@ -200,8 +201,7 @@ class _MarketScreenState extends State<MarketScreen> {
     // In the app shell the shell's own top bar is used.
     final inShell =
         context.dependOnInheritedWidgetOfExactType<LoginGate>() != null;
-    final wide = MediaQuery.sizeOf(context).width >= 640;
-    final inset = wide ? 40.0 : 20.0;
+    final inset = MediaQuery.sizeOf(context).width >= 640 ? 40.0 : 20.0;
     return Scaffold(
         drawer: widget.drawer,
         appBar: inShell
@@ -218,6 +218,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 onPressed: create,
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.onPrimary,
+                shape: const StadiumBorder(),
                 icon: const Icon(Icons.add),
                 label: const Text('Post a harvest',
                     style: TextStyle(fontWeight: FontWeight.w600)))
@@ -235,15 +236,15 @@ class _MarketScreenState extends State<MarketScreen> {
                           } on MarketFailure {/* shown in the body */}
                         },
                         child: ListView(
-                            padding: EdgeInsets.fromLTRB(
-                                inset,
-                                wide ? 28 : 20,
-                                inset,
+                            padding: EdgeInsets.fromLTRB(inset, 8, inset,
                                 100 + MediaQuery.paddingOf(context).bottom),
                             physics: const AlwaysScrollableScrollPhysics(),
                             children: [
-                              _MarketHeading(wide: wide),
-                              const SizedBox(height: 28),
+                              const PageHeading(
+                                  title: 'Harvest Marketplace',
+                                  subtitle:
+                                      'Find fresh produce from growers in your neighbourhood.'),
+                              const SizedBox(height: PageHeading.gapBelow),
                               if (s != null)
                                 Padding(
                                     padding: const EdgeInsets.only(bottom: 12),
@@ -343,32 +344,6 @@ class _MarketScreenState extends State<MarketScreen> {
                                   })
                             ]))))));
   }
-}
-
-/// The page title, in the same style as Explore gardens.
-class _MarketHeading extends StatelessWidget {
-  const _MarketHeading({required this.wide});
-  final bool wide;
-
-  @override
-  Widget build(BuildContext context) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('GROWN LOCALLY. SHARED LOCALLY.',
-            style: AppText.labelSmall
-                .copyWith(color: AppColors.muted, letterSpacing: 1.6)),
-        gap(),
-        Semantics(
-            header: true,
-            child: Text('Harvest Marketplace',
-                style: AppText.h1.copyWith(
-                    color: AppColors.forest, fontSize: wide ? 44 : 32))),
-        const SizedBox(height: 10),
-        Text('Find fresh produce from growers in your neighbourhood.',
-            style: AppText.body.copyWith(
-                fontSize: wide ? 18 : 16,
-                color: AppColors.muted,
-                height: 1.45)),
-      ]);
 }
 
 class HarvestCard extends StatelessWidget {

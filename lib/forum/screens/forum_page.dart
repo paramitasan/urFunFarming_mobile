@@ -13,6 +13,8 @@ import 'package:urfunfarming_mobile/forum/widgets/forum_card.dart';
 import 'package:urfunfarming_mobile/forum/widgets/forum_style.dart';
 import 'package:urfunfarming_mobile/forum/widgets/forum_widgets.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
+import 'package:urfunfarming_mobile/theme.dart';
+import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 
 const _sortLabels = {
   'newest': 'Newest first',
@@ -342,23 +344,11 @@ class _ForumPageState extends State<ForumPage> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
             children: [
-              const Text('ASK QUESTIONS & HELP OTHERS',
-                  style: TextStyle(
-                      color: ForumColors.ink,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.2,
-                      fontSize: 12)),
-              const SizedBox(height: 4),
-              const Text('Discussion Forum',
-                  style: TextStyle(
-                      color: ForumColors.ink,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 28)),
-              const SizedBox(height: 4),
-              const Text(
-                  'Ask growers a question, or share what worked for you.',
-                  style: TextStyle(color: ForumColors.body)),
-              const SizedBox(height: 16),
+              const PageHeading(
+                  title: 'Discussion Forum',
+                  subtitle:
+                      'Ask growers a question, or share what worked for you.'),
+              const SizedBox(height: PageHeading.gapBelow),
               _searchBar(),
               const SizedBox(height: 16),
               ..._content(),
@@ -374,7 +364,10 @@ class _ForumPageState extends State<ForumPage> {
               isExtended: _fabExtended,
               onPressed: _newPost,
               backgroundColor: ForumColors.accent,
-              foregroundColor: Colors.white,
+              foregroundColor: AppColors.onPrimary,
+              shape: const StadiumBorder(),
+              // Even space around the plus, so it is a circle when small.
+              extendedPadding: _fabExtended ? null : const EdgeInsets.all(16),
               icon: const Icon(Icons.add),
               label: const Text('New post',
                   style: TextStyle(fontWeight: FontWeight.w600)),

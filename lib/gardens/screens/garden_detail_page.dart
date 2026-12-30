@@ -12,6 +12,7 @@ import 'package:urfunfarming_mobile/gardens/widgets/planting_card.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
+import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 
 class GardenDetailPage extends StatefulWidget {
   const GardenDetailPage({
@@ -236,25 +237,12 @@ class _GardenDetailPageState extends State<GardenDetailPage> {
         '${garden.location} · $gardenBy · ${_plantCount(garden.plantingCount)}';
 
     return [
-      Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'Plants in ${garden.name}',
-              style: AppText.h1.copyWith(fontSize: wide ? 44 : 32),
-            ),
-          ),
-          if (addButton != null) addButton,
-        ],
+      PageHeading(
+        title: 'Plants in ${garden.name}',
+        subtitle: summary,
+        action: addButton,
       ),
-      const SizedBox(height: 10),
-      Text(summary, style: AppText.body.copyWith(color: AppColors.muted)),
-      const SizedBox(height: 28),
+      const SizedBox(height: PageHeading.gapBelow),
       _searchControls(ownerView, wide),
       if (ownerView) ...[
         const SizedBox(height: 16),
