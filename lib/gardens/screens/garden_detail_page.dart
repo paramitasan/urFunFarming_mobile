@@ -12,6 +12,8 @@ import 'package:urfunfarming_mobile/gardens/widgets/planting_card.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
+import 'package:urfunfarming_mobile/widgets/app_search_field.dart';
+import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 
 class GardenDetailPage extends StatefulWidget {
   const GardenDetailPage({
@@ -19,6 +21,7 @@ class GardenDetailPage extends StatefulWidget {
     required this.api,
     required this.gardenId,
     this.ownerView = false,
+    this.backLabel,
     this.canAddPlanting = false,
     this.onSessionCheck,
     this.onAddPlanting,
@@ -31,6 +34,9 @@ class GardenDetailPage extends StatefulWidget {
   final GardensApi api;
   final int gardenId;
   final bool ownerView;
+
+  /// The back link's text, when the page wasn't opened from a garden list.
+  final String? backLabel;
   final bool canAddPlanting;
   final VoidCallback? onSessionCheck;
   final Future<bool> Function(Garden garden)? onAddPlanting;
@@ -182,9 +188,10 @@ class _GardenDetailPageState extends State<GardenDetailPage> {
                                 minimumSize: const Size(0, 44),
                               ),
                               icon: const Icon(Icons.arrow_back, size: 18),
-                              label: Text(widget.ownerView
-                                  ? 'Back to My gardens'
-                                  : 'Back to Explore gardens'),
+                              label: Text(widget.backLabel ??
+                                  (widget.ownerView
+                                      ? 'Back to My gardens'
+                                      : 'Back to Explore gardens')),
                             ),
                           ),
                           ..._detailContent(snapshot, wide: wide),
@@ -236,25 +243,12 @@ class _GardenDetailPageState extends State<GardenDetailPage> {
         '${garden.location} · $gardenBy · ${_plantCount(garden.plantingCount)}';
 
     return [
-      Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'Plants in ${garden.name}',
-              style: AppText.h1.copyWith(fontSize: wide ? 44 : 32),
-            ),
-          ),
-          if (addButton != null) addButton,
-        ],
+      PageHeading(
+        title: 'Plants in ${garden.name}',
+        subtitle: summary,
+        action: addButton,
       ),
-      const SizedBox(height: 10),
-      Text(summary, style: AppText.body.copyWith(color: AppColors.muted)),
-      const SizedBox(height: 28),
+      const SizedBox(height: PageHeading.gapBelow),
       _searchControls(ownerView, wide),
       if (ownerView) ...[
         const SizedBox(height: 16),
@@ -300,9 +294,10 @@ class _GardenDetailPageState extends State<GardenDetailPage> {
   }
 
   Widget _searchControls(bool ownerView, bool wide) {
-    final search = GardensSearchField(
+    final search = AppSearchField(
       controller: _search,
-      label: 'Search plants in this garden',
+      hint: 'Search plants in this garden',
+      maxLength: 100,
       onChanged: (_) {
         _debounce?.cancel();
         _debounce = Timer(const Duration(milliseconds: 300), _reload);
@@ -322,6 +317,8 @@ class _GardenDetailPageState extends State<GardenDetailPage> {
     );
     if (wide) {
       return Row(
+        // Lines up with the box, not with the counter under it.
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: search),
           const SizedBox(width: 12),

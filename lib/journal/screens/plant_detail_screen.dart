@@ -2,6 +2,9 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:urfunfarming_mobile/auth/login_sheet.dart';
+import 'package:urfunfarming_mobile/gardens/gardens_navigation.dart';
+import 'package:urfunfarming_mobile/gardens/services/gardens_api.dart';
 import 'package:urfunfarming_mobile/journal/format.dart';
 import 'package:urfunfarming_mobile/journal/journal_provider.dart';
 import 'package:urfunfarming_mobile/journal/models.dart';
@@ -29,6 +32,7 @@ class PlantDetailScreen extends StatefulWidget {
     super.key,
     required this.plant,
     this.readOnly = false,
+    this.onGarden,
   });
 
   /// The plant from the list. Its latest stage colours the header right
@@ -38,6 +42,10 @@ class PlantDetailScreen extends StatefulWidget {
   /// Only looking: nothing can be changed here.
   final bool readOnly;
 
+  /// Set when this page was opened from a garden: goes back to that garden
+  /// instead of opening it again.
+  final VoidCallback? onGarden;
+
   @override
   State<PlantDetailScreen> createState() => _PlantDetailScreenState();
 }
@@ -45,6 +53,9 @@ class PlantDetailScreen extends StatefulWidget {
 class _PlantDetailScreenState extends State<PlantDetailScreen> {
   // Only the order on screen; the server always sends newest first.
   bool _oldestFirst = false;
+
+  // True while the garden is opening or open, so extra taps do nothing.
+  bool _openingGarden = false;
 
   @override
   void initState() {
@@ -124,8 +135,7 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
                     '${longDate(detail.plant.plantingDate)}'
                 : null,
             onBack: () => Navigator.of(context).maybePop(),
-            // The gardens module has no page to open yet.
-            onGarden: () => _say('Garden pages are coming soon.'),
+            onGarden: () => _openGarden(detail),
             // While loading it shows faded; after that only for the owner.
             onMenu: !widget.readOnly &&
                     !failed &&
@@ -149,6 +159,54 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
         ],
       ),
     );
+  }
+
+  // Opens the plant's garden over the whole app, or goes back to it when
+  // this page was opened from there.
+  Future<void> _openGarden(PlantDetail? detail) async {
+    final goBack = widget.onGarden;
+    if (goBack != null) return goBack();
+    if (_openingGarden) return;
+
+    final gate = context.getInheritedWidgetOfExactType<LoginGate>();
+    final gardenId = detail?.plant.gardenId ?? widget.plant.gardenId;
+    if (gate == null || gardenId == null) {
+      _say("Couldn't open the garden.");
+      return;
+    }
+
+    final journal = context.read<JournalProvider>();
+    final root = Navigator.of(context, rootNavigator: true);
+    final api = GardensApi(gate.api);
+    _openingGarden = true;
+    try {
+      final garden = await api.garden(gardenId);
+      // The user may have left this page while the garden was loading.
+      if (!mounted || !root.mounted) return;
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      await GardensNavigation(
+        api: api,
+        canCreate: gate.api.session?.grower ?? false,
+        market: gate.api,
+        onSessionCheck: gate.onSessionChange,
+      ).openGarden(
+        root.context,
+        garden,
+        ownerView: true,
+        backLabel: 'Back to plant',
+      );
+      if (!mounted) return;
+      // The plant may have been changed in the garden, so load it and the
+      // list again.
+      _load();
+      journal.loadList();
+    } on MarketFailure catch (e) {
+      _say(e.message);
+      // The session may have ended, so the app checks it again.
+      gate.onSessionChange();
+    } finally {
+      _openingGarden = false;
+    }
   }
 
   Future<void> _openMenu(PlantDetail detail) async {
@@ -252,8 +310,7 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
               "private, so its entries can't be shown. You can still see the "
               "other plants in $grower's garden.",
           buttonLabel: "View $grower's garden",
-          // The gardens module has no page to open yet.
-          onPressed: () => _say('Garden pages are coming soon.'),
+          onPressed: () => _openGarden(detail),
         ),
       ];
     }

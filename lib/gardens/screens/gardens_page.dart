@@ -11,9 +11,10 @@ import 'package:urfunfarming_mobile/gardens/services/gardens_api.dart';
 import 'package:urfunfarming_mobile/gardens/widgets/garden_card.dart';
 import 'package:urfunfarming_mobile/gardens/widgets/gardens_list_controls.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
-import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
+import 'package:urfunfarming_mobile/widgets/app_search_field.dart';
 import 'package:urfunfarming_mobile/widgets/empty_state.dart';
+import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 
 /// Lists gardens for the app's signed-in user.
 class GardensPage extends StatelessWidget {
@@ -183,92 +184,77 @@ class _GardensListState extends State<_GardensList> {
   @override
   Widget build(BuildContext context) {
     final create = widget.canCreate ? widget.onCreateGarden : null;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820),
-        child: FutureBuilder<GardenResults>(
-          future: _results,
-          builder: (context, snapshot) {
-            final data = snapshot.data;
-            final locations = {
-              if (_location.isNotEmpty) _location,
-              ...?data?.locations
-            };
-            return RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  16,
-                  20,
-                  24 + MediaQuery.paddingOf(context).bottom,
-                ),
+    return FutureBuilder<GardenResults>(
+      future: _results,
+      builder: (context, snapshot) {
+        final data = snapshot.data;
+        final locations = {
+          if (_location.isNotEmpty) _location,
+          ...?data?.locations
+        };
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              8,
+              20,
+              24 + MediaQuery.paddingOf(context).bottom,
+            ),
+            children: [
+              const PageHeading(
+                title: 'My gardens',
+                subtitle: 'Manage your gardens and the plants in them.',
+              ),
+              const SizedBox(height: PageHeading.gapBelow),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 16,
-                    runSpacing: 8,
-                    children: [
-                      Semantics(
-                          header: true,
-                          child: const Text('My gardens', style: AppText.h1)),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          if (create != null)
-                            AppButton(
-                              label: 'Add garden',
-                              onPressed: () => _runAction(create),
-                            ),
-                          AppButton(
-                            label: 'Explore gardens',
-                            onPressed: widget.onOpenExplore,
-                            style: AppButtonStyle.outline,
-                          ),
-                        ],
-                      ),
-                    ],
+                  if (create != null)
+                    AppButton(
+                      label: 'Add garden',
+                      onPressed: () => _runAction(create),
+                    ),
+                  AppButton(
+                    label: 'Explore gardens',
+                    onPressed: widget.onOpenExplore,
+                    style: AppButtonStyle.outline,
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Manage your gardens and the plants in them.',
-                    style: AppText.body.copyWith(color: AppColors.muted),
-                  ),
-                  const SizedBox(height: 24),
-                  GardensSearchField(
-                    controller: _search,
-                    label: 'Search my gardens',
-                    onChanged: _searchChanged,
-                    onSubmitted: (_) => _reload(),
-                  ),
-                  const SizedBox(height: 12),
-                  GardensSelect(
-                    label: 'Location',
-                    value: _location,
-                    options: {
-                      '': 'All locations',
-                      for (final location in locations) location: location
-                    },
-                    onChanged: (value) {
-                      _location = value;
-                      _reload();
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  _filterPanel(data?.visibilityCounts ?? const {}),
-                  const SizedBox(height: 16),
-                  _resultsToolbar(data?.count),
-                  const SizedBox(height: 16),
-                  ..._resultsContent(snapshot),
                 ],
               ),
-            );
-          },
-        ),
-      ),
+              const SizedBox(height: 14),
+              AppSearchField(
+                controller: _search,
+                hint: 'Search my gardens',
+                maxLength: 100,
+                onChanged: _searchChanged,
+                onSubmitted: (_) => _reload(),
+              ),
+              const SizedBox(height: 12),
+              GardensSelect(
+                label: 'Location',
+                value: _location,
+                options: {
+                  '': 'All locations',
+                  for (final location in locations) location: location
+                },
+                onChanged: (value) {
+                  _location = value;
+                  _reload();
+                },
+              ),
+              const SizedBox(height: 16),
+              _filterPanel(data?.visibilityCounts ?? const {}),
+              const SizedBox(height: 16),
+              _resultsToolbar(data?.count),
+              const SizedBox(height: 16),
+              ..._resultsContent(snapshot),
+            ],
+          ),
+        );
+      },
     );
   }
 

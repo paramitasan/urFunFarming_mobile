@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/theme.dart';
+import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 import '../care_api.dart';
 import 'task_form.dart';
 
@@ -177,26 +178,17 @@ class _CarePageState extends State<CarePage> {
                 20, 8, 20, 20 + MediaQuery.paddingOf(context).bottom),
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              Row(children: [
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text('CHECK THE WEATHER, PLAN YOUR CARE',
-                          style: text.labelSmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                              letterSpacing: 1.1)),
-                      Text('Plant care', style: text.titleLarge),
-                      Text('Keep a to-do list for each planting.',
-                          style: TextStyle(color: colors.onSurfaceVariant))
-                    ])),
-                const SizedBox(width: 12),
-                FilledButton.icon(
-                    onPressed: open,
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add task'))
-              ]),
-              const SizedBox(height: 14),
+              PageHeading(
+                  title: 'Plant care',
+                  subtitle: 'Keep a to-do list for each planting.',
+                  action: FilledButton.icon(
+                      onPressed: open,
+                      // No extra space around it, so the subtitle stays close.
+                      style: FilledButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add task'))),
+              const SizedBox(height: PageHeading.gapBelow),
               _WeatherCard(weather),
               const SizedBox(height: 10),
               _LimitsRow(pending: limits, onEdit: editLimits),
@@ -443,9 +435,10 @@ class _Slot extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
-          // Rain and wind, the two readings the website lists under the hour
+          // Rain and wind, the two readings the website lists under the hour.
+          // Without a rain amount only the wind shows.
           Text(
-              '${slot.rainMm.toStringAsFixed(1)} mm · '
+              '${slot.rainMm == null ? '' : '${slot.rainMm!.toStringAsFixed(1)} mm · '}'
               '${slot.windKmh.round()} km/h',
               style: TextStyle(fontSize: 10, color: colors.onSurfaceVariant)),
           if (slot.good)

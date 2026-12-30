@@ -170,7 +170,7 @@ void main() {
 
     await tester.tap(find.text("View Idris's garden"));
     await tester.pump();
-    expect(find.text('Garden pages are coming soon.'), findsOneWidget);
+    expect(find.text("Couldn't open the garden."), findsOneWidget);
     semantics.dispose();
   });
 

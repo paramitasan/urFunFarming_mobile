@@ -142,7 +142,7 @@ class _PlantingDetailPageState extends State<PlantingDetailPage> {
           Semantics(
             header: true,
             child: Text(journal.displayName,
-                style: AppText.h1.copyWith(fontSize: wide ? 44 : 32)),
+                style: AppText.h1.copyWith(color: AppColors.forest)),
           ),
           GardensCardBadge(
             label: 'Day ${journal.dayNumber}',

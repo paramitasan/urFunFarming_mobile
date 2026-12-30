@@ -43,14 +43,19 @@ class TimelineEntrySkeleton extends StatelessWidget {
             SizedBox(height: 12),
             SkeletonBlock(width: 220, height: 11, radius: 5.5),
             SizedBox(height: 12),
-            Row(
-              children: [
-                SkeletonBlock(width: 88, height: 66, radius: 10),
-                SizedBox(width: 6),
-                SkeletonBlock(width: 88, height: 66, radius: 10),
-                SizedBox(width: 6),
-                SkeletonBlock(width: 88, height: 66, radius: 10),
-              ],
+            // On a narrow phone the last photo is cut off, like the real row.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: NeverScrollableScrollPhysics(),
+              child: Row(
+                children: [
+                  SkeletonBlock(width: 88, height: 66, radius: 10),
+                  SizedBox(width: 6),
+                  SkeletonBlock(width: 88, height: 66, radius: 10),
+                  SizedBox(width: 6),
+                  SkeletonBlock(width: 88, height: 66, radius: 10),
+                ],
+              ),
             ),
           ],
         ),

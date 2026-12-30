@@ -470,6 +470,18 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the bars do not crash in a very narrow space', (tester) async {
+      for (final bar in [
+        MainNavBar(current: AppDestination.home, onSelect: (_) {}),
+        GrowerToolsBar(current: AppDestination.gardens, onSelect: (_) {}),
+      ]) {
+        await tester.pumpWidget(MaterialApp(
+            theme: appTheme(),
+            home: Center(child: SizedBox(width: 40, child: bar))));
+        expect(tester.takeException(), isNull, reason: '${bar.runtimeType}');
+      }
+    });
+
     testWidgets('labels shrink together instead of being cut off',
         (tester) async {
       tester.view.physicalSize = const Size(320, 568);

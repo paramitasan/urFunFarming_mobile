@@ -199,7 +199,8 @@ void main() {
       entry: JournalEntry.fromJson(entryJson),
     );
 
-    expect(find.text('Edit entry · 24 Oct 2026 · 07.30'), findsOneWidget);
+    expect(find.text('Edit entry'), findsOneWidget);
+    expect(find.text('24 Oct 2026 · 07.30'), findsOneWidget);
     expect(find.text('92.5'), findsOneWidget);
     expect(find.text('First fruit set.'), findsOneWidget);
 

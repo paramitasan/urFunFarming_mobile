@@ -15,6 +15,7 @@ class CareFailure implements Exception {
 // The limits are DecimalField and arrive as 2 or as 2.0 depending on the
 // value, so read every number through num instead of casting to int/double.
 double _real(Object? v) => (v as num).toDouble();
+double? _realOrNull(Object? v) => (v as num?)?.toDouble();
 int _whole(Object? v) => (v as num).toInt();
 
 /// What to show the grower when a care call failed. All of /api/care/ is
@@ -85,13 +86,14 @@ class CareLimits {
 
 class CareSlot {
   final String time; // ISO 8601 with the Jakarta offset
-  final double temp, rainMm, windKmh;
+  final double temp, windKmh;
+  final double? rainMm; // null when BMKG gives no rain amount
   final String kind, description;
   final bool good; // inside the grower's limits
   CareSlot.fromJson(Json j)
       : time = j['time'] as String,
         temp = _real(j['temp']),
-        rainMm = _real(j['rain_mm']),
+        rainMm = _realOrNull(j['rain_mm']),
         windKmh = _real(j['wind_kmh']),
         kind = j['kind'] as String,
         description = j['description'] as String,
@@ -100,14 +102,15 @@ class CareSlot {
 
 class CareBestTime {
   final String label, date, time;
-  final double temp, rainMm;
+  final double temp;
+  final double? rainMm; // null when BMKG gives no rain amount
   final String kind, description;
   CareBestTime.fromJson(Json j)
       : label = j['label'] as String,
         date = j['date'] as String,
         time = j['time'] as String,
         temp = _real(j['temp']),
-        rainMm = _real(j['rain_mm']),
+        rainMm = _realOrNull(j['rain_mm']),
         kind = j['kind'] as String,
         description = j['description'] as String;
 }

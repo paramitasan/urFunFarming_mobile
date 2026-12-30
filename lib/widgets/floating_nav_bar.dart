@@ -31,6 +31,9 @@ class FloatingNavBar extends StatelessWidget {
   static const _border = 1.0;
   static const _compactPaddingX = 6.0;
 
+  /// With less room than this the bar shows nothing, as no label would fit.
+  static const _minWidth = 120.0;
+
   /// On screens narrower than this the slim bar drops its icons, so the
   /// labels keep their size (the website's sub-nav does the same).
   static const _iconsFromWidth = 360.0;
@@ -63,6 +66,9 @@ class FloatingNavBar extends StatelessWidget {
         maxScaleFactor: 1.6,
         child: LayoutBuilder(
           builder: (context, constraints) {
+            if (constraints.maxWidth < _minWidth) {
+              return const SizedBox.shrink();
+            }
             var scaler = MediaQuery.textScalerOf(context);
             var widths = _contentWidths(context, scaler);
             final count = entries.length;

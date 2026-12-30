@@ -16,9 +16,9 @@ import 'package:urfunfarming_mobile/journal/widgets/journal_card_skeleton.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_empty_card.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_icon_button.dart';
 import 'package:urfunfarming_mobile/journal/widgets/journal_pagination.dart';
-import 'package:urfunfarming_mobile/journal/widgets/journal_search_field.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
+import 'package:urfunfarming_mobile/widgets/app_search_field.dart';
 
 /// Figma: Plant journal · List. The grower's journals, one card per plant.
 class JournalListScreen extends StatefulWidget {
@@ -163,8 +163,9 @@ class _JournalListScreenState extends State<JournalListScreen> {
           ),
           const SizedBox(height: 14),
           if (!nothingToShow) ...[
-            JournalSearchField(
+            AppSearchField(
               controller: _search,
+              hint: 'Search plants or notes...',
               onChanged: journal.search,
               onFilters: () => showFiltersSheet(context),
             ),

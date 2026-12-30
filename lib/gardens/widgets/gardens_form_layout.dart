@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
 import 'package:urfunfarming_mobile/widgets/form_section.dart';
+import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 
 class GardensFormLayout extends StatelessWidget {
   const GardensFormLayout({
@@ -40,8 +41,7 @@ class GardensFormLayout extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 820),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 640;
-                  final inset = wide ? 40.0 : 20.0;
+                  final inset = constraints.maxWidth >= 640 ? 40.0 : 20.0;
                   return ListView(
                     padding: EdgeInsets.fromLTRB(inset, 12, inset, 24),
                     children: [
@@ -58,16 +58,8 @@ class GardensFormLayout extends StatelessWidget {
                           label: Text(backLabel),
                         ),
                       ),
-                      Semantics(
-                        header: true,
-                        child: Text(title,
-                            style:
-                                AppText.h1.copyWith(fontSize: wide ? 44 : 32)),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(subtitle,
-                          style: AppText.body.copyWith(color: AppColors.muted)),
-                      const SizedBox(height: 28),
+                      PageHeading(title: title, subtitle: subtitle),
+                      const SizedBox(height: PageHeading.gapBelow),
                       FormSection(
                         children: [
                           ...fields,

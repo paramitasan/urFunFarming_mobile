@@ -3,45 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 
-class GardensSearchField extends StatelessWidget {
-  const GardensSearchField({
-    super.key,
-    required this.controller,
-    required this.label,
-    required this.onChanged,
-    required this.onSubmitted,
-  });
-
-  final TextEditingController controller;
-  final String label;
-  final ValueChanged<String> onChanged;
-  final ValueChanged<String> onSubmitted;
-
-  @override
-  Widget build(BuildContext context) {
-    const radius = BorderRadius.all(Radius.circular(AppRadii.md));
-    return TextField(
-      controller: controller,
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
-      textInputAction: TextInputAction.search,
-      maxLength: 100,
-      decoration: InputDecoration(
-        labelText: label,
-        counterText: '',
-        prefixIcon: const Icon(Icons.search, color: AppColors.muted),
-        filled: true,
-        fillColor: AppColors.surface,
-        border: const OutlineInputBorder(borderRadius: radius),
-        enabledBorder: const OutlineInputBorder(
-          borderRadius: radius,
-          borderSide: BorderSide(color: AppColors.field),
-        ),
-      ),
-    );
-  }
-}
-
 class GardensFilterPanel extends StatelessWidget {
   const GardensFilterPanel({
     super.key,
