@@ -6,6 +6,7 @@ import 'forms.dart';
 import 'listing_detail.dart';
 import 'package:urfunfarming_mobile/auth/login_sheet.dart';
 import 'package:urfunfarming_mobile/theme.dart';
+import 'package:urfunfarming_mobile/widgets/app_search_field.dart';
 import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 
 class MarketScreen extends StatefulWidget {
@@ -159,42 +160,6 @@ class _MarketScreenState extends State<MarketScreen> {
     _tellShell();
   }
 
-  /// White rounded box with the filter button inside, like the forum's.
-  Widget _searchBox() {
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        borderSide: BorderSide(color: color, width: 1.5));
-    // The hint goes away while typing, so screen readers get a label then.
-    return ListenableBuilder(
-        listenable: search,
-        builder: (context, child) => Semantics(
-            label: search.text.isEmpty ? null : 'Search harvests',
-            child: child),
-        child: TextField(
-            controller: search,
-            maxLength: 120,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => searchNow(),
-            decoration: InputDecoration(
-                hintText: 'Search harvests',
-                hintStyle: const TextStyle(color: AppColors.muted),
-                counterText: '',
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                enabledBorder: border(AppColors.border),
-                focusedBorder: border(AppColors.forest),
-                prefixIcon: IconButton(
-                    tooltip: 'Search',
-                    onPressed: searchNow,
-                    icon: const Icon(Icons.search, color: AppColors.forest)),
-                suffixIcon: IconButton(
-                    tooltip: 'Filter harvests',
-                    onPressed: filter,
-                    icon: const Icon(Icons.tune, color: AppColors.forest)))));
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = widget.api.session;
@@ -258,7 +223,14 @@ class _MarketScreenState extends State<MarketScreen> {
                                           selected: mine,
                                           onSelected: (_) => switchFeed(true))
                                     ])),
-                              _searchBox(),
+                              AppSearchField(
+                                  controller: search,
+                                  hint: 'Search harvests',
+                                  maxLength: 120,
+                                  onSubmitted: (_) => searchNow(),
+                                  onSearchTap: searchNow,
+                                  onFilters: filter,
+                                  filterTooltip: 'Filter harvests'),
                               gap(),
                               FutureBuilder<MarketPage>(
                                   future: pending,

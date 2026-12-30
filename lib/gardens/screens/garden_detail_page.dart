@@ -12,6 +12,7 @@ import 'package:urfunfarming_mobile/gardens/widgets/planting_card.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
+import 'package:urfunfarming_mobile/widgets/app_search_field.dart';
 import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 
 class GardenDetailPage extends StatefulWidget {
@@ -288,9 +289,10 @@ class _GardenDetailPageState extends State<GardenDetailPage> {
   }
 
   Widget _searchControls(bool ownerView, bool wide) {
-    final search = GardensSearchField(
+    final search = AppSearchField(
       controller: _search,
-      label: 'Search plants in this garden',
+      hint: 'Search plants in this garden',
+      maxLength: 100,
       onChanged: (_) {
         _debounce?.cancel();
         _debounce = Timer(const Duration(milliseconds: 300), _reload);
@@ -310,6 +312,8 @@ class _GardenDetailPageState extends State<GardenDetailPage> {
     );
     if (wide) {
       return Row(
+        // Lines up with the box, not with the counter under it.
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: search),
           const SizedBox(width: 12),

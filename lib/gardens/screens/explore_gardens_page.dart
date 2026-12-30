@@ -11,6 +11,7 @@ import 'package:urfunfarming_mobile/gardens/widgets/garden_card.dart';
 import 'package:urfunfarming_mobile/gardens/widgets/gardens_list_controls.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/widgets/app_button.dart';
+import 'package:urfunfarming_mobile/widgets/app_search_field.dart';
 import 'package:urfunfarming_mobile/widgets/empty_state.dart';
 import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 
@@ -167,9 +168,10 @@ class _ExploreGardensListState extends State<_ExploreGardensList> {
                             'Your own gardens are not listed here.',
                       ),
                       const SizedBox(height: PageHeading.gapBelow),
-                      GardensSearchField(
+                      AppSearchField(
                         controller: _search,
-                        label: 'Search gardens',
+                        hint: 'Search gardens',
+                        maxLength: 100,
                         onChanged: _searchChanged,
                         onSubmitted: (_) => _reload(),
                       ),

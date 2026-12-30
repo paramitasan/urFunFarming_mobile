@@ -14,6 +14,7 @@ import 'package:urfunfarming_mobile/forum/widgets/forum_style.dart';
 import 'package:urfunfarming_mobile/forum/widgets/forum_widgets.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
+import 'package:urfunfarming_mobile/widgets/app_search_field.dart';
 import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 
 const _sortLabels = {
@@ -377,27 +378,17 @@ class _ForumPageState extends State<ForumPage> {
     );
   }
 
-  Widget _searchBar() => TextField(
+  Widget _searchBar() => AppSearchField(
         controller: _search,
+        hint: 'Search questions...',
         onChanged: _onSearchChanged,
-        textInputAction: TextInputAction.search,
         onSubmitted: (text) {
           _debounce?.cancel();
           _query = text.trim();
           _load(page: 1);
         },
-        decoration: forumInputDecoration(hint: 'Search questions...').copyWith(
-          prefixIcon: const Icon(Icons.search, color: ForumColors.ink),
-          suffixIcon: IconButton(
-            tooltip: 'Filters',
-            onPressed: _openFilters,
-            icon: Badge(
-              smallSize: 8,
-              isLabelVisible: _filtersActive,
-              child: const Icon(Icons.tune, color: ForumColors.ink),
-            ),
-          ),
-        ),
+        onFilters: _openFilters,
+        filtersActive: _filtersActive,
       );
 
   List<Widget> _content() {
