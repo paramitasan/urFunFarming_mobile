@@ -131,6 +131,7 @@ class JournalPlant {
     required this.gardenName,
     required this.plantingDate,
     required this.isPublic,
+    this.gardenId,
     this.entryCount = 0,
     this.latestEntry,
   });
@@ -140,6 +141,7 @@ class JournalPlant {
     return JournalPlant(
       id: json['id'] as int,
       name: json['display_name'] as String? ?? '',
+      gardenId: json['garden_id'] as int?,
       gardenName: json['garden_name'] as String? ?? '',
       plantingDate: DateTime.parse(json['planting_date'] as String),
       isPublic: json['is_public'] == true,
@@ -153,6 +155,9 @@ class JournalPlant {
   final String gardenName;
   final DateTime plantingDate;
   final bool isPublic;
+
+  /// Opens the garden's page. Null when the server didn't send it.
+  final int? gardenId;
   final int entryCount;
   final JournalEntry? latestEntry;
 }

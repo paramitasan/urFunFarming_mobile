@@ -21,6 +21,7 @@ class GardenDetailPage extends StatefulWidget {
     required this.api,
     required this.gardenId,
     this.ownerView = false,
+    this.backLabel,
     this.canAddPlanting = false,
     this.onSessionCheck,
     this.onAddPlanting,
@@ -33,6 +34,9 @@ class GardenDetailPage extends StatefulWidget {
   final GardensApi api;
   final int gardenId;
   final bool ownerView;
+
+  /// The back link's text, when the page wasn't opened from a garden list.
+  final String? backLabel;
   final bool canAddPlanting;
   final VoidCallback? onSessionCheck;
   final Future<bool> Function(Garden garden)? onAddPlanting;
@@ -184,9 +188,10 @@ class _GardenDetailPageState extends State<GardenDetailPage> {
                                 minimumSize: const Size(0, 44),
                               ),
                               icon: const Icon(Icons.arrow_back, size: 18),
-                              label: Text(widget.ownerView
-                                  ? 'Back to My gardens'
-                                  : 'Back to Explore gardens'),
+                              label: Text(widget.backLabel ??
+                                  (widget.ownerView
+                                      ? 'Back to My gardens'
+                                      : 'Back to Explore gardens')),
                             ),
                           ),
                           ..._detailContent(snapshot, wide: wide),

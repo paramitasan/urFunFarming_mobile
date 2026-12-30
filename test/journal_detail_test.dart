@@ -79,10 +79,10 @@ void main() {
     expect(find.text('No entries yet'), findsOneWidget);
     expect(find.byType(AddButton), findsOneWidget);
 
-    // The gardens module has no page yet, so the chip only says so.
+    // There is no LoginGate here, so the garden can't be opened.
     await tester.tap(find.text('Tebet Rooftop Garden'));
     await tester.pump();
-    expect(find.text('Garden pages are coming soon.'), findsOneWidget);
+    expect(find.text("Couldn't open the garden."), findsOneWidget);
     semantics.dispose();
   });
 

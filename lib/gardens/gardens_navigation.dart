@@ -53,6 +53,7 @@ class GardensNavigation {
     BuildContext context,
     Garden garden, {
     required bool ownerView,
+    String? backLabel,
   }) async {
     final changes = <Future<bool>>[];
 
@@ -68,6 +69,7 @@ class GardensNavigation {
           api: api,
           gardenId: garden.id,
           ownerView: ownerView,
+          backLabel: backLabel,
           canAddPlanting: ownerView && canCreate,
           onSessionCheck: onSessionCheck,
           onAddPlanting: ownerView
@@ -143,6 +145,8 @@ class GardensNavigation {
                         entryCount: planting.journalEntryCount,
                       ),
                       readOnly: !ownerView,
+                      // The garden is right under this page.
+                      onGarden: () => Navigator.of(context).maybePop(),
                     ),
                   ),
                 ),
