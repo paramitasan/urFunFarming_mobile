@@ -21,7 +21,13 @@ class _ListingDetailState extends State<ListingDetail> {
     data = widget.api.detail(widget.id);
   }
 
-  void reload() => setState(() => data = widget.api.detail(widget.id));
+  void reload() {
+    // Needs the { }, because setState can't be given a Future.
+    setState(() {
+      data = widget.api.detail(widget.id);
+    });
+  }
+
   Future<void> change(Harvest h, String action) async {
     if (changing) return;
     if (action == 'edit') {
