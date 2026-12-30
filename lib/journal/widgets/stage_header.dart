@@ -191,22 +191,25 @@ class StageHeader extends StatelessWidget {
   }
 
   Widget _gardenRow(Color text) {
+    final style = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      height: 1.5,
+      color: text,
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         _tinted('assets/icons/journal_chip_sprout.svg', 13.12, text),
         const SizedBox(width: 4),
+        // Not in Figma: says that the name is a garden.
+        Text('Garden ', style: style),
         Flexible(
           child: Text(
             gardenName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              height: 1.5,
-              color: text,
-            ),
+            style: style,
           ),
         ),
         const SizedBox(width: 4),
