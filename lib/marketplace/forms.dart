@@ -86,36 +86,15 @@ class ErrorText extends StatelessWidget {
               style: TextStyle(color: Theme.of(context).colorScheme.error))));
 }
 
-class Choice extends StatelessWidget {
-  const Choice(this.label, this.value, this.options, this.changed, {super.key});
-  final String label, value;
-  final Map<String, String> options;
-  final ValueChanged<String> changed;
-  @override
-  Widget build(BuildContext context) => DropdownButtonFormField<String>(
-      // `value` is deprecated on newer Flutter in favour of `initialValue`,
-      // but `initialValue` does not exist on Flutter 3.24.5. Both pass the
-      // value to FormField.initialValue, so the behaviour is the same.
-      // ignore: deprecated_member_use
-      value: value,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: label),
-      items: options.entries
-          .map((v) => DropdownMenuItem(value: v.key, child: Text(v.value)))
-          .toList(),
-      onChanged: (v) {
-        if (v != null) changed(v);
-      });
-}
-
 String titleCase(String v) =>
     v.isEmpty ? v : v[0].toUpperCase() + v.substring(1);
 Map<String, String> choices(List<String> v) =>
     {for (final x in v) x: titleCase(x)};
 Widget gap() => const SizedBox(height: 12);
 
-/// Back link, big title and a short line under it, on top of both forms.
-List<Widget> _formTop(BuildContext context, String title, String subtitle) => [
+/// Back link, big title and a short line under it, on top of the forms and
+/// Pickup weather.
+List<Widget> formTop(BuildContext context, String title, String subtitle) => [
       Align(
           alignment: Alignment.centerLeft,
           child: BackLink(onTap: () => Navigator.of(context).maybePop())),
@@ -145,9 +124,9 @@ void _toTop(ScrollController scroll) => scroll.animateTo(0,
     duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
 
 /// A dropdown with its label, using the journal's menu.
-class _MenuField extends StatelessWidget {
-  const _MenuField(this.label, this.value, this.options, this.changed,
-      {this.required = false});
+class MenuField extends StatelessWidget {
+  const MenuField(this.label, this.value, this.options, this.changed,
+      {super.key, this.required = false});
   final String label, value;
   final Map<String, String> options;
   final ValueChanged<String> changed;
@@ -261,7 +240,7 @@ class _EditHarvestState extends State<EditHarvest> {
                       ? const TextInputType.numberWithOptions(decimal: true)
                       : null)));
 
-  Widget pick(String key, String label, List<String> options) => _MenuField(
+  Widget pick(String key, String label, List<String> options) => MenuField(
       label,
       fields[key],
       choices(options),
@@ -420,7 +399,7 @@ class _EditHarvestState extends State<EditHarvest> {
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
                         children: [
-                          ..._formTop(
+                          ...formTop(
                               context,
                               adding ? 'Post a harvest' : 'Edit harvest',
                               adding
@@ -501,7 +480,7 @@ class _FilterPageState extends State<FilterPage> {
 
   Widget pick(String k, String label, Map<String, String> options,
           {String defaultValue = ''}) =>
-      _MenuField(label, f[k] ?? defaultValue, options,
+      MenuField(label, f[k] ?? defaultValue, options,
           (v) => setState(() => f[k] = v));
 
   void apply() {
@@ -529,7 +508,7 @@ class _FilterPageState extends State<FilterPage> {
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
                       children: [
-                        ..._formTop(context, 'Filter harvests',
+                        ...formTop(context, 'Filter harvests',
                             'Narrow down the list of harvests.'),
                         FormCard(children: [
                           if (priceError != null)
