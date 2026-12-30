@@ -21,7 +21,6 @@ class StageHeader extends StatelessWidget {
     this.onMenu,
     this.onGarden,
     this.loading = false,
-    this.caption,
     this.byline,
   });
 
@@ -30,7 +29,8 @@ class StageHeader extends StatelessWidget {
   final String name;
   final String gardenName;
 
-  /// Goes back. Needed when there is no [caption].
+  /// Goes back. Null hides the back and menu buttons (the entry form,
+  /// which has its own Back link).
   final VoidCallback? onBack;
 
   /// Opens the journal menu. Not tappable while loading. Null hides it
@@ -43,10 +43,6 @@ class StageHeader extends StatelessWidget {
   /// Figma: Stage header (loading). White bars instead of the name and
   /// garden; the colour is already known from the list.
   final bool loading;
-
-  /// Figma: the form headers, e.g. "New entry for". A small line above
-  /// the name instead of the back and menu buttons.
-  final String? caption;
 
   /// Figma: the viewer's line above the name, "Grown by Idris · Started
   /// 12 Sep 2026".
@@ -71,26 +67,14 @@ class StageHeader extends StatelessWidget {
             ),
             Padding(
               // The grey card's 2 px border sits inside, on top of this.
+              // Without the buttons the top is the same as the bottom.
               padding: stage == null
-                  ? const EdgeInsets.fromLTRB(16, 10, 16, 18)
-                  : const EdgeInsets.fromLTRB(14, 8, 14, 16),
+                  ? EdgeInsets.fromLTRB(16, onBack == null ? 18 : 10, 16, 18)
+                  : EdgeInsets.fromLTRB(14, onBack == null ? 16 : 8, 14, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (caption case final caption?) ...[
-                    Text(
-                      caption,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        height: 1.5,
-                        color: _ink.withAlpha(230), // 90%
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ] else
+                  if (onBack != null)
                     // Figma pulls the name 6 px up under the 40 px top
                     // bar, so the bar takes 34 px and its buttons hang
                     // over.

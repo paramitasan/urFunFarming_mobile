@@ -15,6 +15,7 @@ import 'package:urfunfarming_mobile/journal/widgets/photos_field.dart';
 import 'package:urfunfarming_mobile/journal/widgets/stage_header.dart';
 import 'package:urfunfarming_mobile/marketplace/market_api.dart';
 import 'package:urfunfarming_mobile/theme.dart';
+import 'package:urfunfarming_mobile/widgets/page_heading.dart';
 
 /// Figma: Plant journal · New entry for <plant>, and Edit entry. The form
 /// for a new entry on one plant's timeline, or for changing one.
@@ -269,6 +270,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     final plant = widget.detail.plant;
     final bars = MediaQuery.paddingOf(context).bottom;
     final banner = _banner;
+    final entry = widget.entry;
     return ListView(
       controller: _scroll,
       // Scrolling hides the keyboard, so it never covers the fields.
@@ -280,16 +282,18 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
           child: BackLink(onTap: () => Navigator.of(context).maybePop()),
         ),
         const SizedBox(height: 14),
+        PageHeading(
+          title: entry == null ? 'New entry' : 'Edit entry',
+          subtitle: entry == null
+              ? 'Write down how your plant is doing.'
+              : '${longDate(entry.date)} · ${timeText(entry.time)}',
+        ),
+        const SizedBox(height: PageHeading.gapBelow),
         StageHeader(
           // Same colour as the plant's page: its newest entry's stage.
           stage: widget.detail.latest?.stage,
           name: plant.name,
           gardenName: plant.gardenName,
-          caption: switch (widget.entry) {
-            final entry? =>
-              'Edit entry · ${longDate(entry.date)} · ${timeText(entry.time)}',
-            null => 'New entry for',
-          },
         ),
         const SizedBox(height: 14),
         FormCard(
